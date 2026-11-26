@@ -1,0 +1,172 @@
+// =====================================================================
+// GCP Cost Intelligence - Page 1 (Executive Summary) measures
+// Paste in DAX query view > Run > check results > "Update model with changes"
+// Then set display folders:  5. Report Labels  /  6. Executive Page
+// =====================================================================
+
+DEFINE
+    // ---------- Current-period KPIs (anchored to the latest data day, not to the slicer) ----------
+    MEASURE _Measures[Net Cost Current MTD] =
+        VAR LastDay = [Last Data Date]
+        RETURN
+            CALCULATE ( [Net Cost], DATESBETWEEN ( 'Calendar'[Date], EOMONTH ( LastDay, -1 ) + 1, LastDay ) )
+
+    MEASURE _Measures[Net Cost MoM % Current] =
+        VAR LastDay  = [Last Data Date]
+        VAR CurMonth = FORMAT ( LastDay, "YYYY-MM" )
+        RETURN
+            CALCULATE ( [Net Cost MoM %], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Year Month] = CurMonth )
+
+    MEASURE _Measures[Credit Coverage % Current] =
+        VAR LastDay = [Last Data Date]
+        RETURN
+            CALCULATE ( [Credit Coverage %], DATESBETWEEN ( 'Calendar'[Date], EOMONTH ( LastDay, -1 ) + 1, LastDay ) )
+
+    MEASURE _Measures[Month Elapsed %] =
+        VAR LastDay = [Last Data Date]
+        RETURN
+            DIVIDE ( DAY ( LastDay ), DAY ( EOMONTH ( LastDay, 0 ) ) )
+
+    MEASURE _Measures[Forecast Spent %] =
+        DIVIDE ( [Net Cost Current MTD], [Net Cost Forecast EOM] )
+
+    // ---------- Text labels for cards and header ----------
+    MEASURE _Measures[Headline] =
+        VAR FirstCostDate =
+            CALCULATE ( MIN ( Fact_Cost[usage_date] ), REMOVEFILTERS (), Fact_Cost[gross_cost] > 0 )
+        VAR FirstMonthStart = EOMONTH ( FirstCostDate, -1 ) + 1
+        VAR FirstMonthEnd   = EOMONTH ( FirstCostDate, 0 )
+        VAR LastFullEnd     = EOMONTH ( [Last Data Date], -1 )
+        VAR LastFullStart   = EOMONTH ( LastFullEnd, -1 ) + 1
+        VAR CovFirst =
+            CALCULATE ( [Credit Coverage %], DATESBETWEEN ( 'Calendar'[Date], FirstMonthStart, FirstMonthEnd ) )
+        VAR CovLast =
+            CALCULATE ( [Credit Coverage %], DATESBETWEEN ( 'Calendar'[Date], LastFullStart, LastFullEnd ) )
+        VAR Direction = IF ( CovLast < CovFirst, "fell", "rose" )
+        RETURN
+            "Credit coverage " & Direction & " from "
+                & FORMAT ( CovFirst, "0%", "en-US" ) & " (" & FORMAT ( FirstMonthStart, "mmm yyyy", "en-US" ) & ") to "
+                & FORMAT ( CovLast, "0%", "en-US" ) & " (" & FORMAT ( LastFullEnd, "mmm yyyy", "en-US" ) & ")"
+
+    MEASURE _Measures[Data Freshness] =
+        "Data through " & FORMAT ( [Last Data Date], "d mmm yyyy", "en-US" )
+            & " · Pacific Time · reconciled with BigQuery billing export"
+
+    MEASURE _Measures[MTD vs PM Label] =
+        VAR Pct     = [Net Cost MoM % Current]
+        VAR LastDay = [Last Data Date]
+        VAR PrevEnd = EDATE ( LastDay, -1 )
+        RETURN
+            IF (
+                NOT ISBLANK ( Pct ),
+                FORMAT ( Pct, "+0.0%;-0.0%", "en-US" ) & " vs "
+                    & FORMAT ( PrevEnd, "mmm", "en-US" ) & " 1–" & DAY ( PrevEnd )
+            )
+
+    MEASURE _Measures[Forecast Label] =
+        FORMAT ( [Forecast Spent %], "0%", "en-US" ) & " spent · "
+            & FORMAT ( [Month Elapsed %], "0%", "en-US" ) & " of month gone"
+
+    MEASURE _Measures[YTD Label] =
+        "of CLP " & FORMAT ( CALCULATE ( [Gross Cost], DATESYTD ( 'Calendar'[Date] ) ), "#,0", "en-US" ) & " gross"
+
+    MEASURE _Measures[Coverage Label] =
+        "Year to date: " & FORMAT ( CALCULATE ( [Credit Coverage %], DATESYTD ( 'Calendar'[Date] ) ), "0%", "en-US" )
+
+    // ---------- Anomaly detection (robust: ratio to the MEDIAN month) ----------
+    // Median, not mean +/- stdev: with only a few months, the outliers themselves
+    // inflate the mean and stdev and hide each other.
+    MEASURE _Measures[Median Monthly Net Cost] =
+        VAR LastFullEnd = EOMONTH ( [Last Data Date], -1 )
+        VAR Months =
+            CALCULATETABLE (
+                FILTER (
+                    ADDCOLUMNS ( VALUES ( 'Calendar'[Year Month] ), "@Net", [Net Cost] ),
+                    [@Net] > 0
+                ),
+                REMOVEFILTERS ( 'Calendar' ),
+                'Calendar'[Date] <= LastFullEnd
+            )
+        RETURN
+            MEDIANX ( Months, [@Net] )
+
+    MEASURE _Measures[Is Anomaly Month] =
+        VAR Ratio = DIVIDE ( [Net Cost], [Median Monthly Net Cost] )
+        RETURN
+            IF (
+                HASONEVALUE ( 'Calendar'[Year Month] )
+                    && MAX ( 'Calendar'[Date] ) <= EOMONTH ( [Last Data Date], -1 )
+                    && Ratio >= 2,
+                1,
+                0
+            )
+
+    MEASURE _Measures[Net Cost Bar Color] =
+        IF ( [Is Anomaly Month] = 1, "#D85A30", "#2A78D6" )
+
+    MEASURE _Measures[Anomaly Text] =
+        VAR LastFullEnd = EOMONTH ( [Last Data Date], -1 )
+        VAR Months =
+            CALCULATETABLE (
+                FILTER (
+                    ADDCOLUMNS ( VALUES ( 'Calendar'[Year Month] ), "@Net", [Net Cost] ),
+                    [@Net] > 0
+                ),
+                REMOVEFILTERS ( 'Calendar' ),
+                'Calendar'[Date] <= LastFullEnd
+            )
+        VAR Med      = MEDIANX ( Months, [@Net] )
+        VAR Flagged  = COUNTROWS ( FILTER ( Months, [@Net] >= 2 * Med ) )
+        VAR TopRow   = TOPN ( 1, Months, [@Net], DESC )
+        VAR TopMonth = MAXX ( TopRow, 'Calendar'[Year Month] )
+        VAR TopNet   = MAXX ( TopRow, [@Net] )
+        VAR Ratio    = DIVIDE ( TopNet, Med )
+        VAR TopDate  = DATE ( VALUE ( LEFT ( TopMonth, 4 ) ), VALUE ( RIGHT ( TopMonth, 2 ) ), 1 )
+        RETURN
+            IF (
+                Ratio >= 2,
+                FORMAT ( TopDate, "mmm yyyy", "en-US" ) & " net cost was CLP " & FORMAT ( TopNet, "#,0", "en-US" )
+                    & ", " & FORMAT ( Ratio, "0.0", "en-US" ) & "× the median month. "
+                    & Flagged & IF ( Flagged = 1, " month", " months" ) & " above 2× the median.",
+                "No month above 2× the median."
+            )
+
+    // ---------- Chart helpers ----------
+    MEASURE _Measures[Forecast Remaining] =
+        VAR LastDay = [Last Data Date]
+        VAR IsOpenMonth =
+            HASONEVALUE ( 'Calendar'[Year Month] )
+                && MIN ( 'Calendar'[Date] ) <= LastDay
+                && LastDay < MAX ( 'Calendar'[Date] )
+        RETURN
+            IF ( IsOpenMonth, MAX ( 0, [Net Cost Forecast EOM] - [Net Cost] ) )
+
+    MEASURE _Measures[Driver Share %] =
+        DIVIDE ( [Net Cost Current MTD], CALCULATE ( [Net Cost Current MTD], REMOVEFILTERS ( Dim_Sku ) ) )
+
+// ---------- Tests ----------
+EVALUATE
+ROW (
+    "Headline",          [Headline],
+    "Freshness",         [Data Freshness],
+    "MTD",               [Net Cost Current MTD],
+    "MTD vs PM",         [MTD vs PM Label],
+    "Forecast",          [Net Cost Forecast EOM],
+    "Forecast label",    [Forecast Label],
+    "YTD label",         [YTD Label],
+    "Coverage current",  [Credit Coverage % Current],
+    "Coverage label",    [Coverage Label],
+    "Anomaly",           [Anomaly Text]
+)
+
+EVALUATE
+SUMMARIZECOLUMNS (
+    'Calendar'[Year Month],
+    FILTER ( VALUES ( 'Calendar'[Year Month] ), [Gross Cost] > 0 ),
+    "Net Cost",           [Net Cost],
+    "Median",             [Median Monthly Net Cost],
+    "Anomaly?",           [Is Anomaly Month],
+    "Bar color",          [Net Cost Bar Color],
+    "Forecast remaining", [Forecast Remaining]
+)
+ORDER BY 'Calendar'[Year Month]

@@ -1,0 +1,32 @@
+model Model
+	culture: es-ES
+	defaultPowerBIDataSourceVersion: powerBI_V3
+	sourceQueryCulture: en-US
+	valueFilterBehavior: independent
+	dataAccessOptions
+		legacyRedirects
+		returnErrorValuesAsNull
+
+annotation __PBI_TimeIntelligenceEnabled = 1
+
+annotation PBI_QueryOrder = ["BQ_Project","BQ_Dataset","Fact_Cost","Dim_SKU","Dim_Project"]
+
+annotation PBI_ProTooling = ["DaxQueryView_Desktop","DevMode"]
+
+ref table Fact_Cost
+ref table Dim_SKU
+ref table Dim_Project
+ref table Calendar
+ref table _Measures
+ref table 'Metric Selector'
+ref table 'Service Category Axis'
+ref table 'Top N'
+ref table 'Compare Date'
+ref table DateTableTemplate_ac5e93e5-ef2a-4776-b303-c329ad85dcc5
+ref table 'Base Date'
+ref table 'PVM Step'
+ref table LocalDateTable_f0c31305-302c-44b6-bfeb-fee21dc699f3
+ref table LocalDateTable_0a994f3f-fda9-4d38-a038-85aed8e0d1ed
+
+ref cultureInfo es-ES
+

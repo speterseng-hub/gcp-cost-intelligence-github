@@ -1,0 +1,9 @@
+# Power BI Project (PBIP): local cache and user settings
+**/.pbi/localSettings.json
+**/.pbi/cache.abf
+*.pbix
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/

@@ -1,0 +1,86 @@
+table Calendar
+	lineageTag: ac70ebfd-c7fb-45fa-a535-e0764bdfc311
+	dataCategory: Time
+
+	column Date
+		isKey
+		formatString: General Date
+		lineageTag: 45bd7564-80a6-44c8-9339-e751d30b6133
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Year
+		formatString: 0
+		lineageTag: 2776ce23-007c-4f01-901e-21fc41fb276f
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year]
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Month Number'
+		formatString: 0
+		lineageTag: 747a1d16-dd78-4da0-bcf1-d00f5e27b7f5
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month Number]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Month
+		lineageTag: e57fb25a-ad10-49a3-a56f-9579db2d795a
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Month]
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Year Month'
+		lineageTag: fc04a17d-a6d6-43f4-b24e-45406b974848
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year Month]
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Year Month Sort'
+		isHidden
+		formatString: 0
+		lineageTag: 63fbaf9e-7d77-4542-af24-f80f19b56833
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year Month Sort]
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Is Data Period'
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: d7e67df2-fc47-4bb4-bd26-c47ddc06de40
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Is Data Period]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Calendar = calculated
+		mode: import
+		source =
+				
+				VAR MinDate = MIN ( Fact_Cost[usage_date] )
+				VAR MaxDate = MAX ( Fact_Cost[usage_date] )
+				RETURN
+				    ADDCOLUMNS (
+				        CALENDAR ( DATE ( YEAR ( MinDate ), 1, 1 ), DATE ( YEAR ( MaxDate ), 12, 31 ) ),
+				        "Year", YEAR ( [Date] ),
+				        "Month Number", MONTH ( [Date] ),
+				        "Month", FORMAT ( [Date], "MMM", "en-US" ),
+				        "Year Month", FORMAT ( [Date], "YYYY-MM" ),
+				        "Year Month Sort", YEAR ( [Date] ) * 100 + MONTH ( [Date] ),
+				        "Is Data Period", [Date] <= MaxDate
+				    )
+
+	annotation PBI_Id = c7eff94463b74ae4834e70da4c6b70b6
+

@@ -1,0 +1,100 @@
+// =====================================================================
+// GCP Cost Intelligence - Currency switch (CLP / USD)
+// PREREQUISITES:
+//   1. BigQuery: re-run vw_billing_line_items and vw_fact_daily_cost (new *_usd columns)
+//   2. Power Query: refresh Fact_Cost, type the 4 *_usd columns as Decimal number
+//   3. Modelado > Nueva tabla: 'Currency Selector' (see chat)
+// Then: DAX query view > paste > Run > check > "Update model with changes"
+// The 4 base measures are OVERWRITTEN: every measure built on them follows the
+// selected currency automatically (MTD, forecast, YTD, anomalies, Top N...).
+// =====================================================================
+
+DEFINE
+    // ---------- Currency context ----------
+    MEASURE _Measures[Selected Currency] =
+        SELECTEDVALUE ( 'Currency Selector'[Currency], "CLP" )
+
+    MEASURE _Measures[Currency Format] =
+        -- used as dynamic format string for every money measure
+        IF ( [Selected Currency] = "USD", """US$""#,0.00", """CLP"" #,0" )
+
+    MEASURE _Measures[Currency Format Unit] =
+        -- more decimals for unit costs (cost per hour / per GiB)
+        IF ( [Selected Currency] = "USD", """US$""#,0.0000", """CLP"" #,0.00" )
+
+    // ---------- Base measures (overwritten) ----------
+    MEASURE _Measures[Gross Cost] =
+        IF (
+            [Selected Currency] = "USD",
+            SUM ( Fact_Cost[gross_cost_usd] ),
+            SUM ( Fact_Cost[gross_cost] )
+        )
+
+    MEASURE _Measures[Promotional Credits] =
+        -- stored negative in the export, shown positive
+        - IF (
+            [Selected Currency] = "USD",
+            SUM ( Fact_Cost[promotional_credits_usd] ),
+            SUM ( Fact_Cost[promotional_credits] )
+        )
+
+    MEASURE _Measures[Discount Credits] =
+        - IF (
+            [Selected Currency] = "USD",
+            SUM ( Fact_Cost[discount_credits_usd] ),
+            SUM ( Fact_Cost[discount_credits] )
+        )
+
+    MEASURE _Measures[Net Cost] =
+        IF (
+            [Selected Currency] = "USD",
+            SUM ( Fact_Cost[net_cost_usd] ),
+            SUM ( Fact_Cost[net_cost] )
+        )
+
+    // ---------- Text labels that print money (overwritten) ----------
+    MEASURE _Measures[YTD Label] =
+        "of "
+            & FORMAT ( CALCULATE ( [Gross Cost], DATESYTD ( 'Calendar'[Date] ) ), [Currency Format], "en-US" )
+            & " gross"
+
+    MEASURE _Measures[Anomaly Text] =
+        VAR LastFullEnd = EOMONTH ( [Last Data Date], -1 )
+        VAR Months =
+            CALCULATETABLE (
+                FILTER (
+                    ADDCOLUMNS ( VALUES ( 'Calendar'[Year Month] ), "@Net", [Net Cost] ),
+                    [@Net] > 0
+                ),
+                REMOVEFILTERS ( 'Calendar' ),
+                'Calendar'[Date] <= LastFullEnd
+            )
+        VAR Med      = MEDIANX ( Months, [@Net] )
+        VAR Flagged  = COUNTROWS ( FILTER ( Months, [@Net] >= 2 * Med ) )
+        VAR TopRow   = TOPN ( 1, Months, [@Net], DESC )
+        VAR TopMonth = MAXX ( TopRow, 'Calendar'[Year Month] )
+        VAR TopNet   = MAXX ( TopRow, [@Net] )
+        VAR Ratio    = DIVIDE ( TopNet, Med )
+        VAR TopDate  = DATE ( VALUE ( LEFT ( TopMonth, 4 ) ), VALUE ( RIGHT ( TopMonth, 2 ) ), 1 )
+        RETURN
+            IF (
+                Ratio >= 2,
+                FORMAT ( TopDate, "mmm yyyy", "en-US" ) & " net cost was "
+                    & FORMAT ( TopNet, [Currency Format], "en-US" )
+                    & ", " & FORMAT ( Ratio, "0.0", "en-US" ) & "× the median month. "
+                    & Flagged & IF ( Flagged = 1, " month", " months" ) & " above 2× the median.",
+                "No month above 2× the median."
+            )
+
+// ---------- Tests: one row per currency ----------
+EVALUATE
+ADDCOLUMNS (
+    VALUES ( 'Currency Selector'[Currency] ),
+    "Gross",        [Gross Cost],
+    "Credits",      [Total Credits],
+    "Net",          [Net Cost],
+    "Coverage",     [Credit Coverage %],
+    "Forecast EOM", [Net Cost Forecast EOM],
+    "YTD label",    [YTD Label],
+    "Anomaly",      [Anomaly Text]
+)

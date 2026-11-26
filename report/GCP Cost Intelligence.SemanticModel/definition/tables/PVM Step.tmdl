@@ -1,0 +1,34 @@
+table 'PVM Step'
+	lineageTag: 409a27d0-362e-4f07-abeb-1b17b7706f01
+
+	column Step
+		lineageTag: 24442f93-ed4d-48fe-a1ee-9bcb94113541
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Step]
+		sortByColumn: 'Step Order'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Step Order'
+		isHidden
+		formatString: 0
+		lineageTag: d1c28cf5-4a42-4806-b7cd-f05010700d75
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Step Order]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'PVM Step' = calculated
+		mode: import
+		source =
+				
+				DATATABLE (
+				    "Step", STRING,
+				    "Step Order", INTEGER,
+				    { { "Volume", 1 }, { "Mix", 2 }, { "Rate", 3 }, { "SKU changes", 4 } }
+				)
+
+	annotation PBI_Id = 985571fb230b42cdb527ef34e2571171
+

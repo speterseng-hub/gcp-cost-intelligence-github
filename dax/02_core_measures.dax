@@ -1,0 +1,147 @@
+// =====================================================================
+// GCP Billing Analytics - Core measures   (home table: _Measures)
+// Model: Fact_Cost (*) -> Dim_Sku, Dim_Project, Calendar (1), single direction
+//        Calendar marked as date table
+// Create each block below as a separate measure (Nueva medida).
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+// Display folder: 1. Cost
+// ---------------------------------------------------------------------
+
+Gross Cost =
+SUM ( Fact_Cost[gross_cost] )
+
+Promotional Credits =
+-- Stored as negative in the export; shown as a positive amount
+- SUM ( Fact_Cost[promotional_credits] )
+
+Discount Credits =
+- SUM ( Fact_Cost[discount_credits] )
+
+Total Credits =
+[Promotional Credits] + [Discount Credits]
+
+Net Cost =
+SUM ( Fact_Cost[net_cost] )
+
+Credit Coverage % =
+DIVIDE ( [Total Credits], [Gross Cost] )
+
+
+// ---------------------------------------------------------------------
+// Display folder: 2. Activity
+// ---------------------------------------------------------------------
+
+Active Projects =
+-- '(unassigned)' only holds billing-account rounding lines, not a real project
+COUNTROWS (
+    FILTER (
+        VALUES ( Dim_Project[project_id] ),
+        Dim_Project[project_id] <> "(unassigned)" && [Gross Cost] > 0
+    )
+)
+
+Active Services =
+COUNTROWS ( FILTER ( VALUES ( Dim_Sku[service_category] ), [Gross Cost] > 0 ) )
+
+Active SKUs =
+COUNTROWS ( FILTER ( VALUES ( Dim_Sku[sku_id] ), [Gross Cost] > 0 ) )
+
+
+// ---------------------------------------------------------------------
+// Display folder: 3. Usage & Unit Economics
+// ---------------------------------------------------------------------
+
+Data Processed (GiB) =
+SUM ( Fact_Cost[data_gib] )
+
+Storage (GiB-month) =
+SUM ( Fact_Cost[storage_gib_month] )
+
+Compute Hours =
+SUM ( Fact_Cost[compute_hours] )
+
+Cost per Compute Hour =
+DIVIDE (
+    CALCULATE ( [Net Cost], KEEPFILTERS ( Dim_Sku[unit_family] = "Compute time" ) ),
+    [Compute Hours]
+)
+
+Cost per GiB-month Stored =
+DIVIDE (
+    CALCULATE ( [Net Cost], KEEPFILTERS ( Dim_Sku[unit_family] = "Storage" ) ),
+    [Storage (GiB-month)]
+)
+
+Cost per GiB Processed =
+DIVIDE (
+    CALCULATE ( [Net Cost], KEEPFILTERS ( Dim_Sku[unit_family] = "Data processed / transferred" ) ),
+    [Data Processed (GiB)]
+)
+
+
+// ---------------------------------------------------------------------
+// Display folder: 4. Time Intelligence
+// ---------------------------------------------------------------------
+
+Last Data Date =
+-- Latest day with billing data, ignoring every filter in the report
+CALCULATE ( MAX ( Fact_Cost[usage_date] ), REMOVEFILTERS () )
+
+Net Cost MTD =
+TOTALMTD ( [Net Cost], 'Calendar'[Date] )
+
+Net Cost YTD =
+TOTALYTD ( [Net Cost], 'Calendar'[Date] )
+
+Net Cost PM =
+-- Previous month, like-for-like.
+-- If the month in context is still open (e.g. Nov 1-12), compare against
+-- the same days of the previous month (Oct 1-12), not the full month.
+-- Blank for future months and outside a single-month context.
+VAR LastDay    = [Last Data Date]
+VAR MonthStart  = MIN ( 'Calendar'[Date] )
+VAR MonthEnd    = MAX ( 'Calendar'[Date] )
+VAR IsOpenMonth = MonthStart <= LastDay && LastDay < MonthEnd
+VAR PrevStart   = EDATE ( MonthStart, -1 )
+VAR PrevEnd     = IF ( IsOpenMonth, EDATE ( LastDay, -1 ), EOMONTH ( MonthEnd, -1 ) )
+RETURN
+    IF (
+        HASONEVALUE ( 'Calendar'[Year Month] ) && MonthStart <= LastDay,
+        CALCULATE ( [Net Cost], DATESBETWEEN ( 'Calendar'[Date], PrevStart, PrevEnd ) )
+    )
+
+Net Cost MoM Change =
+VAR CurrentCost  = [Net Cost]
+VAR PreviousCost = [Net Cost PM]
+RETURN
+    -- no comparison when the previous month is blank or zero (blank = 0 in DAX comparisons)
+    IF ( NOT ISBLANK ( CurrentCost ) && PreviousCost <> 0, CurrentCost - PreviousCost )
+
+Net Cost MoM % =
+DIVIDE ( [Net Cost MoM Change], [Net Cost PM] )
+
+Net Cost Forecast EOM =
+-- Run-rate projection for the open month, based on COMPLETE days only
+-- (the latest day in the export is still partial)
+VAR LastDay    = [Last Data Date]
+VAR MonthStart = EOMONTH ( LastDay, -1 ) + 1
+VAR MonthEnd   = EOMONTH ( LastDay, 0 )
+VAR CutOff     = IF ( DAY ( LastDay ) > 1, LastDay - 1, LastDay )
+VAR CostToDate =
+    CALCULATE ( [Net Cost], DATESBETWEEN ( 'Calendar'[Date], MonthStart, CutOff ) )
+RETURN
+    DIVIDE ( CostToDate, DAY ( CutOff ) ) * DAY ( MonthEnd )
+
+
+// ---------------------------------------------------------------------
+// Format strings (Herramientas de medidas > Formato)
+// ---------------------------------------------------------------------
+// Costs, credits, forecast, MoM Change : $#,0.00   (cards: $#,0)
+// Credit Coverage %, MoM %             : 0.0%
+// Active Projects / Services / SKUs    : 0
+// GiB, GiB-month, Hours                : #,0
+// Cost per ...                         : $#,0.0000
+// Last Data Date                       : dd mmm yyyy

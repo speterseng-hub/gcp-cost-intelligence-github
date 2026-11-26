@@ -1,0 +1,78 @@
+DEFINE
+    MEASURE _Measures[Compare Month Long] =
+        VAR M = SELECTEDVALUE ( 'Compare Date'[Year Month] )
+        RETURN FORMAT ( DATE ( VALUE ( LEFT ( M, 4 ) ), VALUE ( RIGHT ( M, 2 ) ), 1 ), "mmm yyyy", "en-US" )
+
+    // ---------- Headline: the conclusion in one sentence ----------
+    MEASURE _Measures[Unit Headline] =
+        VAR BaseM    = SELECTEDVALUE ( 'Base Date'[Year Month] )
+        VAR CompM    = SELECTEDVALUE ( 'Compare Date'[Year Month] )
+        VAR Fam      = SELECTEDVALUE ( Dim_Sku[unit_family] )
+        VAR VolChg   = [Unit Volume Change %]
+        VAR RateChg  = [Unit Rate Change %]
+        VAR VolText =
+            IF (VolChg >= 1,
+                "grew " & FORMAT ( VolChg + 1, "0.0", "en-US" ) & "×",
+                IF ( VolChg >= 0, "grew ", "fell " ) & FORMAT ( ABS ( VolChg ), "0%", "en-US" )
+            )
+        VAR RateText  = IF ( RateChg >= 0, "rose ", "fell " ) & FORMAT ( ABS ( RateChg ), "0%", "en-US" )
+        VAR Connector = IF ( SIGN ( VolChg ) = SIGN ( RateChg ), " and ", " while " )
+        RETURN
+            SWITCH (
+                TRUE (),
+                CompM <= BaseM, "Choose a compare month after the base month",
+                ISBLANK ( [Unit Volume Base] ), "No " & LOWER ( Fam ) & " usage in the base month",
+                Fam & " volume " & VolText & " from " & [Base Month Short] & " to " & [Compare Month Long]
+                    & Connector & "cost per " & [Unit Label] & " " & RateText
+            )
+
+    // ---------- Verdict: what drove the change ----------
+    MEASURE _Measures[PVM Verdict] =
+        VAR Total       = [PVM Effect]
+        VAR Driver      = [PVM Main Driver]
+        VAR DriverValue = CALCULATE ( [PVM Effect], 'PVM Step'[Step] = Driver )
+        VAR DriverText =
+            SWITCH (
+                Driver,
+                "Volume", "usage volume",
+                "Mix", "a shift in SKU mix",
+                "Rate", "unit price changes",
+                "SKU changes", "new or discontinued SKUs"
+            )
+        RETURN
+            IF (
+                SELECTEDVALUE ( 'Compare Date'[Year Month] ) > SELECTEDVALUE ( 'Base Date'[Year Month] ),
+                "Gross cost " & IF ( Total >= 0, "rose", "fell" ) & " CLP " & FORMAT ( ABS ( Total ), "#,0", "en-US" )
+                    & ", driven mainly by " & DriverText
+                    & " (" & FORMAT ( DriverValue, "+#,0;-#,0", "en-US" ) & ") · gross cost, before credits"
+            )
+
+    // ---------- Waterfall title ----------
+    MEASURE _Measures[PVM Chart Title] =
+        "Why " & LOWER ( SELECTEDVALUE ( Dim_Sku[unit_family] ) ) & " cost changed: "
+            & [Base Month Short] & " → " & [Compare Month Long]
+
+// ---------- Tests ----------
+EVALUATE
+CALCULATETABLE (
+    ROW ( "Headline", [Unit Headline], "Verdict", [PVM Verdict], "Title", [PVM Chart Title] ),
+    Dim_Sku[unit_family] = "Storage",
+    'Base Date'[Year Month] = "2026-09",
+    'Compare Date'[Year Month] = "2026-10"
+)
+
+EVALUATE
+CALCULATETABLE (
+    ROW ( "Headline (May→Oct)", [Unit Headline] ),
+    Dim_Sku[unit_family] = "Storage",
+    'Base Date'[Year Month] = "2026-05",
+    'Compare Date'[Year Month] = "2026-10"
+)
+
+EVALUATE
+CALCULATETABLE (
+    ROW ( "Headline (reversed)", [Unit Headline] ),
+    Dim_Sku[unit_family] = "Storage",
+    'Base Date'[Year Month] = "2026-10",
+    'Compare Date'[Year Month] = "2026-09"
+)

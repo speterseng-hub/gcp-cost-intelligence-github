@@ -1,0 +1,18 @@
+expression BQ_Project =
+		let
+		    Origen = "double-archive-274200" meta [IsParameterQuery = true, IsParameterQueryRequired = false, Type = type any]
+		in
+		    Origen
+	lineageTag: 650cdd4a-6ad4-4de4-8b54-d1d2c2b1feaf
+
+	annotation PBI_ResultType = Text
+
+expression BQ_Dataset =
+		let
+		    Origen = "bq_ussage_cost_detail" meta [IsParameterQuery = true, IsParameterQueryRequired = false, Type = type any]
+		in
+		    Origen
+	lineageTag: 5aee80b8-61f1-474d-8af3-f9df24aab6f6
+
+	annotation PBI_ResultType = Text
+

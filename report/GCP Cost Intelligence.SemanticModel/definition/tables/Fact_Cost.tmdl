@@ -1,0 +1,215 @@
+table Fact_Cost
+	lineageTag: 9ef8c64f-d756-4009-ae79-c5f71622a672
+
+	column usage_date
+		dataType: dateTime
+		isHidden
+		formatString: Long Date
+		lineageTag: cd8b7f0d-0657-4012-8285-46a3b0522e10
+		summarizeBy: none
+		sourceColumn: usage_date
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation UnderlyingDateTimeDataType = Date
+
+	column project_id
+		dataType: string
+		isHidden
+		lineageTag: 42cbdcb6-a915-4d68-a696-102e2c778fd5
+		summarizeBy: none
+		sourceColumn: project_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column sku_id
+		dataType: string
+		isHidden
+		lineageTag: 499ee579-51da-4e7d-afc7-05762a208ba1
+		summarizeBy: none
+		sourceColumn: sku_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column region
+		dataType: string
+		lineageTag: 21fa970f-7570-4c66-8cec-ed24a9139a87
+		summarizeBy: none
+		sourceColumn: region
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column cost_type
+		dataType: string
+		lineageTag: fec2efbb-3928-4b5c-8965-ba77c1767cd6
+		summarizeBy: none
+		sourceColumn: cost_type
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column gross_cost
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		lineageTag: 269954a1-925a-4f14-9336-d58597d7fcd3
+		summarizeBy: sum
+		sourceColumn: gross_cost
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	column promotional_credits
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		lineageTag: 8a9140c3-3b59-4e67-819c-7ceed994c313
+		summarizeBy: sum
+		sourceColumn: promotional_credits
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	column discount_credits
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		lineageTag: 360f6508-8b53-499d-8db4-2e06c1c62527
+		summarizeBy: sum
+		sourceColumn: discount_credits
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	column net_cost
+		dataType: decimal
+		isHidden
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		lineageTag: eb19fa87-aa5d-4d2c-98d2-fb653a268cb9
+		summarizeBy: sum
+		sourceColumn: net_cost
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	column data_gib
+		dataType: double
+		isHidden
+		lineageTag: 67970731-9cb4-484f-8b20-d068b98d27cb
+		summarizeBy: sum
+		sourceColumn: data_gib
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column storage_gib_month
+		dataType: double
+		isHidden
+		lineageTag: 35835895-44f9-421e-b368-7f393bd5512b
+		summarizeBy: sum
+		sourceColumn: storage_gib_month
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column compute_hours
+		dataType: double
+		isHidden
+		lineageTag: 358967fc-5e00-4abe-83b4-1ac2a5ccdb0f
+		summarizeBy: sum
+		sourceColumn: compute_hours
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column line_items
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: 9ca87246-7f48-4602-bf31-f101c2cea90b
+		summarizeBy: sum
+		sourceColumn: line_items
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column memory_gib_hours
+		dataType: double
+		isHidden
+		lineageTag: 84451d63-2bef-4b43-951e-14a2a3e05444
+		summarizeBy: sum
+		sourceColumn: memory_gib_hours
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	column request_count
+		dataType: double
+		isHidden
+		lineageTag: 3d5f9c69-12d4-435e-89f9-0d9f4c69c82c
+		summarizeBy: sum
+		sourceColumn: request_count
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	partition Fact_Cost = m
+		mode: import
+		source =
+				let
+				    Source  = GoogleBigQuery.Database(),
+				    Project = Source{[Name = BQ_Project]}[Data],
+				    Dataset = Project{[Name = BQ_Dataset, Kind = "Schema"]}[Data],
+				    View    = Dataset{[Name = "vw_fact_daily_cost", Kind = "View"]}[Data],
+				    Typed   = Table.TransformColumnTypes(View, {
+				        {"usage_date", type date},
+				        {"gross_cost", Currency.Type}, {"promotional_credits", Currency.Type},
+				        {"discount_credits", Currency.Type}, {"net_cost", Currency.Type},
+				        {"data_gib", type number}, {"storage_gib_month", type number},
+				        {"compute_hours", type number}, {"line_items", Int64.Type},
+				        {"memory_gib_hours", type number}, {"request_count", type number}
+				    })
+				in
+				    Typed
+
+	changedProperty = IsHidden
+
+	annotation PBI_ResultType = Table
+

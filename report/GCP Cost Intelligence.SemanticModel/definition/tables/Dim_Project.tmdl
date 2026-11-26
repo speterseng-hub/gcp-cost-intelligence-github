@@ -1,0 +1,36 @@
+table Dim_Project
+	lineageTag: 21369cfb-4414-4940-87a4-c64b7f4265f6
+
+	column project_id
+		dataType: string
+		lineageTag: 535fd2a8-9014-4c19-be3c-b3eb01ee7451
+		summarizeBy: none
+		sourceColumn: project_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column project_name
+		dataType: string
+		lineageTag: ecb55efb-9ab2-4814-811a-68df98875d57
+		summarizeBy: none
+		sourceColumn: project_name
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Dim_Project = m
+		mode: import
+		source =
+				let
+				    Source  = GoogleBigQuery.Database(),
+				    Project = Source{[Name = BQ_Project]}[Data],
+				    Dataset = Project{[Name = BQ_Dataset, Kind = "Schema"]}[Data],
+				    View    = Dataset{[Name = "vw_dim_project", Kind = "View"]}[Data]
+				in
+				    View
+
+	annotation PBI_ResultType = Table
+

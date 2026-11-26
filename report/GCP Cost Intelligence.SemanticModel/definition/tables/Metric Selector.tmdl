@@ -1,0 +1,38 @@
+table 'Metric Selector'
+	lineageTag: ac434124-4e5d-4dd5-96f4-b53e42eaa6ab
+
+	column Metric
+		lineageTag: 2ccd78fa-d11a-4b8f-b762-222feea7bffb
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Metric]
+		sortByColumn: 'Metric Order'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Metric Order'
+		isHidden
+		formatString: 0
+		lineageTag: dcf90232-2a39-4b32-806a-7e93543531ee
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Metric Order]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Metric Selector' = calculated
+		mode: import
+		source =
+				
+				DATATABLE (
+				    "Metric", STRING,
+				    "Metric Order", INTEGER,
+				    {
+				        { "Net cost", 1 },
+				        { "Gross cost", 2 },
+				        { "Credits", 3 }
+				    }
+				)
+
+	annotation PBI_Id = 2789abfd18ec49c7bd305d91e0f9f730
+

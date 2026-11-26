@@ -1,0 +1,348 @@
+{
+  "version": "1.1.0",
+  "diagrams": [
+    {
+      "ordinal": 0,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 294.08520872870884,
+            "y": 0
+          },
+          "nodeIndex": "Dim_Project",
+          "nodeLineageTag": "21369cfb-4414-4940-87a4-c64b7f4265f6",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 8
+        },
+        {
+          "location": {
+            "x": 0,
+            "y": 198.71597376068425
+          },
+          "nodeIndex": "Dim_SKU",
+          "nodeLineageTag": "4c1eead1-ddc0-4d85-84c6-121bd2256207",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 1
+        },
+        {
+          "location": {
+            "x": 365.20689043244096,
+            "y": 198.71597376068419
+          },
+          "nodeIndex": "Fact_Cost",
+          "nodeLineageTag": "9ef8c64f-d756-4009-ae79-c5f71622a672",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 2
+        },
+        {
+          "location": {
+            "x": 746.03390900145769,
+            "y": 312.05431657488663
+          },
+          "nodeIndex": "Calendar",
+          "nodeLineageTag": "ac70ebfd-c7fb-45fa-a535-e0764bdfc311",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 3
+        },
+        {
+          "location": {
+            "x": 4.22799944171669,
+            "y": 515.96448632385932
+          },
+          "nodeIndex": "_Measures",
+          "nodeLineageTag": "f04096fb-ffd7-4eca-be72-f9a0369f6385",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 4
+        },
+        {
+          "location": {
+            "x": 582.78588036283554,
+            "y": 527.01507950851351
+          },
+          "nodeIndex": "Metric Selector",
+          "nodeLineageTag": "ac434124-4e5d-4dd5-96f4-b53e42eaa6ab",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 5
+        },
+        {
+          "location": {
+            "x": 296.24905546221373,
+            "y": 528.3403840587406
+          },
+          "nodeIndex": "Service Category Axis",
+          "nodeLineageTag": "59ff1777-8260-4bb2-8b6d-a75f90a6e625",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 6
+        },
+        {
+          "location": {
+            "x": 868.7108619088749,
+            "y": 520.28395645390151
+          },
+          "nodeIndex": "Top N",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 590.25935729597563,
+            "y": 0
+          },
+          "nodeIndex": "Compare Date",
+          "nodeLineageTag": "9dbaa2f7-5c2d-46c9-b100-64b2d5011bfd",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 842.163492651644,
+            "y": 18.961213782625254
+          },
+          "nodeIndex": "Base Date",
+          "nodeLineageTag": "27abaf79-ff2c-4cfe-b289-6ca536d026a9",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1069.2798513037678,
+            "y": 281.62258511826343
+          },
+          "nodeIndex": "PVM Step",
+          "nodeLineageTag": "409a27d0-362e-4f07-abeb-1b17b7706f01",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "Todas las tablas",
+      "zoomValue": 63.2870877232341,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    },
+    {
+      "ordinal": 1,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 785.38838669645861,
+            "y": 313.49290543283189
+          },
+          "nodeIndex": "_Measures",
+          "nodeLineageTag": "f04096fb-ffd7-4eca-be72-f9a0369f6385",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 551.3883866964585,
+            "y": 628.98581086566367
+          },
+          "nodeIndex": "Calendar",
+          "nodeLineageTag": "ac70ebfd-c7fb-45fa-a535-e0764bdfc311",
+          "size": {
+            "height": 248,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 50,
+            "y": 160.85753472541444
+          },
+          "nodeIndex": "Dim_Project",
+          "nodeLineageTag": "21369cfb-4414-4940-87a4-c64b7f4265f6",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 436.17490292570079,
+            "y": -50
+          },
+          "nodeIndex": "Dim_SKU",
+          "nodeLineageTag": "4c1eead1-ddc0-4d85-84c6-121bd2256207",
+          "size": {
+            "height": 272,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 307.71446800340351,
+            "y": 325.345412153771
+          },
+          "nodeIndex": "Fact_Cost",
+          "nodeLineageTag": "9ef8c64f-d756-4009-ae79-c5f71622a672",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1069.3883866964586,
+            "y": 399.49290543283189
+          },
+          "nodeIndex": "Metric Selector",
+          "nodeLineageTag": "ac434124-4e5d-4dd5-96f4-b53e42eaa6ab",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1353.3883866964586,
+            "y": 363.49290543283189
+          },
+          "nodeIndex": "Service Category Axis",
+          "nodeLineageTag": "59ff1777-8260-4bb2-8b6d-a75f90a6e625",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 1637.3883866964586,
+            "y": 351.49290543283189
+          },
+          "nodeIndex": "Top N",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "Disposición 1",
+      "zoomValue": 46.20586554009197,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    },
+    {
+      "ordinal": 2,
+      "scrollPosition": {
+        "x": 0,
+        "y": 0
+      },
+      "nodes": [
+        {
+          "location": {
+            "x": 512.20000076293945,
+            "y": 118
+          },
+          "nodeIndex": "_Measures",
+          "nodeLineageTag": "f04096fb-ffd7-4eca-be72-f9a0369f6385",
+          "size": {
+            "height": 300,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 147.20000076293945,
+            "y": 132
+          },
+          "nodeIndex": "Service Category Axis",
+          "nodeLineageTag": "59ff1777-8260-4bb2-8b6d-a75f90a6e625",
+          "size": {
+            "height": 200,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": 211.20000076293945,
+            "y": 26
+          },
+          "nodeIndex": "Metric Selector",
+          "nodeLineageTag": "ac434124-4e5d-4dd5-96f4-b53e42eaa6ab",
+          "size": {
+            "height": 128,
+            "width": 234
+          },
+          "zIndex": 0
+        },
+        {
+          "location": {
+            "x": -23.799999237060547,
+            "y": 172
+          },
+          "nodeIndex": "Top N",
+          "size": {
+            "height": 224,
+            "width": 234
+          },
+          "zIndex": 0
+        }
+      ],
+      "name": "Disposición 2",
+      "zoomValue": 100,
+      "pinKeyFieldsToTop": false,
+      "showExtraHeaderInfo": false,
+      "hideKeyFieldsWhenCollapsed": false,
+      "tablesLocked": false
+    }
+  ],
+  "selectedDiagram": "Todas las tablas",
+  "defaultDiagram": "Todas las tablas"
+}

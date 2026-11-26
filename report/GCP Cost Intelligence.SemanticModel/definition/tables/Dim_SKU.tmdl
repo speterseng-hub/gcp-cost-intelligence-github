@@ -1,0 +1,116 @@
+table Dim_SKU
+	lineageTag: 4c1eead1-ddc0-4d85-84c6-121bd2256207
+
+	column sku_id
+		dataType: string
+		lineageTag: 39c8ae9e-0f69-443f-b42f-a55f121eb4b6
+		summarizeBy: none
+		sourceColumn: sku_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column sku_description
+		dataType: string
+		lineageTag: 802b442f-95ca-4dc6-a39d-8033e09f3720
+		summarizeBy: none
+		sourceColumn: sku_description
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column service_id
+		dataType: string
+		lineageTag: 1a3064c7-4b76-4e59-9cfb-f6bb99a4a8da
+		summarizeBy: none
+		sourceColumn: service_id
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column service_name
+		dataType: string
+		lineageTag: 8e11f245-e9f7-44cc-952c-832cff945595
+		summarizeBy: none
+		sourceColumn: service_name
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column service_category
+		dataType: string
+		lineageTag: b90702af-d797-49f4-9238-4843f135a7fb
+		summarizeBy: none
+		sourceColumn: service_category
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column resource_type
+		dataType: string
+		lineageTag: 0dba2f63-c2a8-4dc3-a7f7-2be961a0b87c
+		summarizeBy: none
+		sourceColumn: resource_type
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column pricing_unit
+		dataType: string
+		lineageTag: 813677fc-4b55-4e01-9be4-5a6e924c40c7
+		summarizeBy: none
+		sourceColumn: pricing_unit
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column unit_family
+		dataType: string
+		lineageTag: 0cd941b4-2bc1-4e55-b4a3-2e46ff9a6494
+		summarizeBy: none
+		sourceColumn: unit_family
+
+		changedProperty = IsHidden
+
+		annotation SummarizationSetBy = Automatic
+
+	column unit_family_label
+		dataType: string
+		lineageTag: 1b6374f8-2ef5-49dc-b0ff-da07777334f1
+		summarizeBy: none
+		sourceColumn: unit_family_label
+		sortByColumn: unit_family_order
+
+		changedProperty = SortByColumn
+
+		annotation SummarizationSetBy = Automatic
+
+	column unit_family_order
+		dataType: int64
+		formatString: 0
+		lineageTag: b937bc74-7cca-4d23-8b7b-431a8432dc92
+		summarizeBy: none
+		sourceColumn: unit_family_order
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Dim_SKU = m
+		mode: import
+		source =
+				let
+				    Source  = GoogleBigQuery.Database(),
+				    Project = Source{[Name = BQ_Project]}[Data],
+				    Dataset = Project{[Name = BQ_Dataset, Kind = "Schema"]}[Data],
+				    View    = Dataset{[Name = "vw_dim_sku", Kind = "View"]}[Data]
+				in
+				    View
+
+	annotation PBI_ResultType = Table
+

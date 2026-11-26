@@ -1,0 +1,32 @@
+relationship AutoDetected_9a3ad012-7c3e-4d3e-99c0-8a57b96cccf3
+	fromColumn: Fact_Cost.project_id
+	toColumn: Dim_Project.project_id
+
+relationship AutoDetected_28736ecd-9f35-4957-a86e-52b15b6cc78a
+	fromColumn: Fact_Cost.sku_id
+	toColumn: Dim_SKU.sku_id
+
+relationship 50afe8a3-0c79-c45f-cbb8-8aa1afc9245e
+	fromColumn: Fact_Cost.usage_date
+	toColumn: Calendar.Date
+
+relationship 1c645398-896d-4d65-948f-a801032280c5
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'Base Date'.Date
+	toColumn: LocalDateTable_f0c31305-302c-44b6-bfeb-fee21dc699f3.Date
+
+relationship 1cd5caf3-bb16-4dda-8a8a-bad6d13bbb21
+	isActive: false
+	fromColumn: Fact_Cost.usage_date
+	toColumn: 'Base Date'.Date
+
+relationship 37933ff3-295e-47fe-b033-43802dff6657
+	joinOnDateBehavior: datePartOnly
+	fromColumn: 'Compare Date'.Date
+	toColumn: LocalDateTable_0a994f3f-fda9-4d38-a038-85aed8e0d1ed.Date
+
+relationship 63331353-2e13-b613-ebf8-515462fc2340
+	isActive: false
+	fromColumn: Fact_Cost.usage_date
+	toColumn: 'Compare Date'.Date
+

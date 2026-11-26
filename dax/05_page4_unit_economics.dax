@@ -1,0 +1,262 @@
+// =====================================================================
+// GCP Cost Intelligence - Page 4 (Unit Economics) - Price-Volume-Mix
+// Display folders: base volumes -> "3. Unit Economics", rest -> "8. Price Volume Mix"
+//
+// Built and tested layer by layer (DAX query view > Run > check > Update model):
+//   A. Controls      Base Date, Compare Date (inactive relationships), PVM Step
+//                    -> dax/01_model_tables.dax
+//   B. Unit context  volume and rate for the selected unit family
+//   C. Periods       values in the base and compare months (USERELATIONSHIP)
+//   D. Analysis      Price-Volume-Mix decomposition
+//   E. Text          KPI labels, headline, verdict, chart title
+//
+// Design decisions
+//   * Whole months only: month vs month needs no normalisation. Partial-period
+//     comparisons (MTD vs same days last month) live on page 1.
+//   * Gross cost (before credits): credits would make unit prices look artificially low.
+//   * Selectors: single select + forced selection; months filtered to Is Complete Month.
+// =====================================================================
+
+DEFINE
+    // =================================================================
+    // LAYER B - Unit context
+    // =================================================================
+    MEASURE _Measures[Memory (GiB-hours)] =
+        SUM ( Fact_Cost[memory_gib_hours] )
+
+    MEASURE _Measures[Requests] =
+        SUM ( Fact_Cost[request_count] )
+
+    MEASURE _Measures[Unit Volume] =
+        SWITCH (
+            SELECTEDVALUE ( Dim_Sku[unit_family] ),
+            "Storage", [Storage (GiB-month)],
+            "Compute time", [Compute Hours],
+            "Memory time", [Memory (GiB-hours)],
+            "Data processed / transferred", [Data Processed (GiB)],
+            "Requests and operations", [Requests]
+        )
+
+    MEASURE _Measures[Unit Rate] =
+        DIVIDE ( [Gross Cost], [Unit Volume] )
+
+    MEASURE _Measures[Unit Label] =
+        SWITCH (
+            SELECTEDVALUE ( Dim_Sku[unit_family] ),
+            "Storage", "GiB-month",
+            "Compute time", "hour",
+            "Memory time", "GiB-hour",
+            "Data processed / transferred", "GiB",
+            "Requests and operations", "request"
+        )
+
+    // =================================================================
+    // LAYER C - Periods
+    // REMOVEFILTERS(Calendar): ignore year slicer / chart axis
+    // USERELATIONSHIP: activate the dashed relationship only inside this measure
+    // =================================================================
+    MEASURE _Measures[Unit Volume Base] =
+        CALCULATE ( [Unit Volume], REMOVEFILTERS ( 'Calendar' ),
+                    USERELATIONSHIP ( Fact_Cost[usage_date], 'Base Date'[Date] ) )
+
+    MEASURE _Measures[Unit Cost Base] =
+        CALCULATE ( [Gross Cost], REMOVEFILTERS ( 'Calendar' ),
+                    USERELATIONSHIP ( Fact_Cost[usage_date], 'Base Date'[Date] ) )
+
+    MEASURE _Measures[Unit Volume Compare] =
+        CALCULATE ( [Unit Volume], REMOVEFILTERS ( 'Calendar' ),
+                    USERELATIONSHIP ( Fact_Cost[usage_date], 'Compare Date'[Date] ) )
+
+    MEASURE _Measures[Unit Cost Compare] =
+        CALCULATE ( [Gross Cost], REMOVEFILTERS ( 'Calendar' ),
+                    USERELATIONSHIP ( Fact_Cost[usage_date], 'Compare Date'[Date] ) )
+
+    MEASURE _Measures[Unit Rate Base] =
+        DIVIDE ( [Unit Cost Base], [Unit Volume Base] )
+
+    MEASURE _Measures[Unit Rate Compare] =
+        DIVIDE ( [Unit Cost Compare], [Unit Volume Compare] )
+
+    MEASURE _Measures[Unit Volume Change %] =
+        DIVIDE ( [Unit Volume Compare], [Unit Volume Base] ) - 1
+
+    MEASURE _Measures[Unit Rate Change %] =
+        DIVIDE ( [Unit Rate Compare], [Unit Rate Base] ) - 1
+
+    MEASURE _Measures[Unit Cost Change %] =
+        DIVIDE ( [Unit Cost Compare], [Unit Cost Base] ) - 1
+
+    // =================================================================
+    // LAYER D - Price-Volume-Mix (per SKU, within one unit family)
+    //   Volume = (V1 - V0) * R0                  R0 = base average rate
+    //   Mix    = SUM(v1_i * r0_i) - V1 * R0       shift between cheap / expensive SKUs
+    //   Rate   = C1 - SUM(v1_i * r0_i)           same SKUs, different unit price
+    //   SKU changes = cost of SKUs present in only one of the two months
+    //   Volume + Mix + Rate + SKU changes = C1 - C0   (exact)
+    // =================================================================
+    MEASURE _Measures[PVM Effect] =
+        VAR T =
+            ADDCOLUMNS (
+                VALUES ( Dim_Sku[sku_id] ),
+                "@V0", [Unit Volume Base],
+                "@C0", [Unit Cost Base],
+                "@V1", [Unit Volume Compare],
+                "@C1", [Unit Cost Compare]
+            )
+        VAR Matched   = FILTER ( T, [@V0] > 0 && [@V1] > 0 )
+        VAR V0        = SUMX ( Matched, [@V0] )
+        VAR V1        = SUMX ( Matched, [@V1] )
+        VAR C0m       = SUMX ( Matched, [@C0] )
+        VAR C1m       = SUMX ( Matched, [@C1] )
+        VAR R0        = DIVIDE ( C0m, V0 )
+        VAR V1atR0    = SUMX ( Matched, [@V1] * DIVIDE ( [@C0], [@V0] ) )
+        VAR VolumeEff = ( V1 - V0 ) * R0
+        VAR MixEff    = V1atR0 - V1 * R0
+        VAR RateEff   = C1m - V1atR0
+        VAR SkuEff    = ( SUMX ( T, [@C1] ) - C1m ) - ( SUMX ( T, [@C0] ) - C0m )
+        RETURN
+            SWITCH (
+                SELECTEDVALUE ( 'PVM Step'[Step] ),
+                "Volume", VolumeEff,
+                "Mix", MixEff,
+                "Rate", RateEff,
+                "SKU changes", SkuEff,
+                VolumeEff + MixEff + RateEff + SkuEff
+            )
+
+    MEASURE _Measures[PVM Main Driver] =
+        VAR Effects =
+            {
+                ( "Volume",      CALCULATE ( [PVM Effect], 'PVM Step'[Step] = "Volume" ) ),
+                ( "Mix",         CALCULATE ( [PVM Effect], 'PVM Step'[Step] = "Mix" ) ),
+                ( "Rate",        CALCULATE ( [PVM Effect], 'PVM Step'[Step] = "Rate" ) ),
+                ( "SKU changes", CALCULATE ( [PVM Effect], 'PVM Step'[Step] = "SKU changes" ) )
+            }
+        RETURN
+            MAXX ( TOPN ( 1, Effects, ABS ( [Value2] ), DESC ), [Value1] )
+
+    // =================================================================
+    // LAYER E - Text
+    // =================================================================
+    MEASURE _Measures[Base Month Short] =
+        VAR M = SELECTEDVALUE ( 'Base Date'[Year Month] )
+        RETURN FORMAT ( DATE ( VALUE ( LEFT ( M, 4 ) ), VALUE ( RIGHT ( M, 2 ) ), 1 ), "mmm", "en-US" )
+
+    MEASURE _Measures[Compare Month Short] =
+        VAR M = SELECTEDVALUE ( 'Compare Date'[Year Month] )
+        RETURN FORMAT ( DATE ( VALUE ( LEFT ( M, 4 ) ), VALUE ( RIGHT ( M, 2 ) ), 1 ), "mmm", "en-US" )
+
+    MEASURE _Measures[Compare Month Long] =
+        VAR M = SELECTEDVALUE ( 'Compare Date'[Year Month] )
+        RETURN FORMAT ( DATE ( VALUE ( LEFT ( M, 4 ) ), VALUE ( RIGHT ( M, 2 ) ), 1 ), "mmm yyyy", "en-US" )
+
+    MEASURE _Measures[Volume KPI Label] =
+        [Unit Label] & " · " & FORMAT ( [Unit Volume Change %], "+0%;-0%", "en-US" ) & " vs " & [Base Month Short]
+
+    MEASURE _Measures[Rate KPI Label] =
+        "per " & [Unit Label] & " · " & FORMAT ( [Unit Rate Change %], "+0%;-0%", "en-US" ) & " vs " & [Base Month Short]
+
+    MEASURE _Measures[Cost KPI Label] =
+        "gross · " & FORMAT ( [Unit Cost Change %], "+0%;-0%", "en-US" ) & " vs " & [Base Month Short]
+
+    MEASURE _Measures[PVM Main Driver Label] =
+        VAR Driver      = [PVM Main Driver]
+        VAR DriverValue = CALCULATE ( [PVM Effect], 'PVM Step'[Step] = Driver )
+        RETURN
+            FORMAT ( DriverValue, "+#,0;-#,0", "en-US" ) & " of "
+                & FORMAT ( [PVM Effect], "+#,0;-#,0", "en-US" ) & " total change"
+
+    MEASURE _Measures[Unit Headline] =
+        VAR BaseM     = SELECTEDVALUE ( 'Base Date'[Year Month] )
+        VAR CompM     = SELECTEDVALUE ( 'Compare Date'[Year Month] )
+        VAR Fam       = SELECTEDVALUE ( Dim_Sku[unit_family] )
+        VAR FamShort  =
+            SWITCH (
+                Fam,
+                "Compute time", "Compute",
+                "Memory time", "Memory",
+                "Data processed / transferred", "Data",
+                "Requests and operations", "Request",
+                Fam
+            )
+        VAR VolChg    = [Unit Volume Change %]
+        VAR RateChg   = [Unit Rate Change %]
+        VAR VolText =
+            IF (
+                VolChg >= 1,
+                "grew " & FORMAT ( VolChg + 1, "0.0", "en-US" ) & "×",
+                IF ( VolChg >= 0, "grew ", "fell " ) & FORMAT ( ABS ( VolChg ), "0%", "en-US" )
+            )
+        VAR RateText  = IF ( RateChg >= 0, "rose ", "fell " ) & FORMAT ( ABS ( RateChg ), "0%", "en-US" )
+        VAR Connector = IF ( SIGN ( VolChg ) = SIGN ( RateChg ), " and ", " while " )
+        RETURN
+            SWITCH (
+                TRUE (),
+                CompM <= BaseM, "Choose a compare month after the base month",
+                ISBLANK ( [Unit Volume Base] ), "No " & LOWER ( FamShort ) & " usage in the base month",
+                FamShort & " volume " & VolText & " from " & [Base Month Short] & " to " & [Compare Month Long]
+                    & Connector & "cost per " & [Unit Label] & " " & RateText
+            )
+
+    MEASURE _Measures[PVM Verdict] =
+        VAR Total       = [PVM Effect]
+        VAR Driver      = [PVM Main Driver]
+        VAR DriverValue = CALCULATE ( [PVM Effect], 'PVM Step'[Step] = Driver )
+        VAR DriverText =
+            SWITCH (
+                Driver,
+                "Volume", "usage volume",
+                "Mix", "a shift in SKU mix",
+                "Rate", "unit price changes",
+                "SKU changes", "new or discontinued SKUs"
+            )
+        RETURN
+            IF (
+                SELECTEDVALUE ( 'Compare Date'[Year Month] ) > SELECTEDVALUE ( 'Base Date'[Year Month] ),
+                "Gross cost " & IF ( Total >= 0, "rose", "fell" ) & " CLP " & FORMAT ( ABS ( Total ), "#,0", "en-US" )
+                    & ", driven mainly by " & DriverText
+                    & " (" & FORMAT ( DriverValue, "+#,0;-#,0", "en-US" ) & ") · gross cost, before credits"
+            )
+
+    MEASURE _Measures[PVM Chart Title] =
+        "Why " & LOWER ( SELECTEDVALUE ( Dim_Sku[unit_family] ) ) & " cost changed: "
+            & [Base Month Short] & " → " & [Compare Month Long]
+
+    MEASURE _Measures[Month Highlight Color] =
+        VAR CurrentMonth = SELECTEDVALUE ( 'Calendar'[Year Month] )
+        RETURN
+            IF (
+                CurrentMonth = SELECTEDVALUE ( 'Base Date'[Year Month] )
+                    || CurrentMonth = SELECTEDVALUE ( 'Compare Date'[Year Month] ),
+                "#2A78D6",
+                "#D3D1C7"
+            )
+
+// =====================================================================
+// TESTS (expected values in comments)
+// =====================================================================
+
+// 1) Reconciliation by family vs BigQuery
+//    Compute 1,352.8 h / 6,155 · Memory 1,253.7 GiB-h / 1,404 · Requests 348,928 / 3,475
+EVALUATE
+SUMMARIZECOLUMNS ( Dim_Sku[unit_family],
+    "Volume", [Unit Volume], "Gross cost", [Gross Cost], "Rate", [Unit Rate], "Unit", [Unit Label] )
+ORDER BY [Gross cost] DESC
+
+// 2) PVM, Storage Sep -> Oct: Volume +83.87, Mix -53.69, Rate +36.96, SKU 0
+EVALUATE
+CALCULATETABLE (
+    ADDCOLUMNS ( VALUES ( 'PVM Step'[Step] ), "Effect", [PVM Effect] ),
+    Dim_Sku[unit_family] = "Storage", 'Base Date'[Year Month] = "2026-09", 'Compare Date'[Year Month] = "2026-10" )
+
+// 3) The key check: sum of effects = real change (67.13 = 67.13)
+EVALUATE
+CALCULATETABLE (
+    ROW ( "Sum of effects", [PVM Effect], "Real change", [Unit Cost Compare] - [Unit Cost Base] ),
+    Dim_Sku[unit_family] = "Storage", 'Base Date'[Year Month] = "2026-09", 'Compare Date'[Year Month] = "2026-10" )
+
+// 4) Text: headline, verdict, title
+EVALUATE
+CALCULATETABLE (
+    ROW ( "Headline", [Unit Headline], "Verdict", [PVM Verdict], "Title", [PVM Chart Title] ),
+    Dim_Sku[unit_family] = "Storage", 'Base Date'[Year Month] = "2026-09", 'Compare Date'[Year Month] = "2026-10" )

@@ -1,0 +1,22 @@
+table 'Service Category Axis'
+	lineageTag: 59ff1777-8260-4bb2-8b6d-a75f90a6e625
+
+	column Category
+		lineageTag: 212dd417-2124-4a9a-80bf-321c8bc7d58b
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Category]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Service Category Axis' = calculated
+		mode: import
+		source =
+				
+				UNION (
+				    DISTINCT ( SELECTCOLUMNS ( Dim_Sku, "Category", Dim_Sku[service_category] ) ),
+				    ROW ( "Category", "Other" )
+				)
+
+	annotation PBI_Id = 63d7d7fe59854e20aeee3ec9f490b68b
+

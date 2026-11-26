@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "SemanticModel",
+    "displayName": "GCP Cost Intelligence"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "98384e1d-b79c-44f9-a2f8-000a23557a56"
+  }
+}

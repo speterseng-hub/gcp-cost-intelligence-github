@@ -1,0 +1,64 @@
+table 'Base Date'
+	lineageTag: 27abaf79-ff2c-4cfe-b289-6ca536d026a9
+
+	column Date
+		formatString: General Date
+		lineageTag: 21c08e28-d3a7-415e-95c1-b7cfa15a6f48
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+		variation Variation
+			isDefault
+			relationship: 1c645398-896d-4d65-948f-a801032280c5
+			defaultHierarchy: LocalDateTable_f0c31305-302c-44b6-bfeb-fee21dc699f3.'Jerarquía de fechas'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Year Month'
+		lineageTag: d49ad184-6383-4d1b-9483-c285b851e346
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Year Month]
+		sortByColumn: 'Year Month Sort'
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Year Month Sort'
+		isHidden
+		formatString: 0
+		lineageTag: 022f45fc-3a2f-4326-a5d3-10e133090c35
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Year Month Sort]
+
+		annotation SummarizationSetBy = Automatic
+
+	column 'Is Complete Month'
+		isHidden
+		formatString: """TRUE"";""TRUE"";""FALSE"""
+		lineageTag: b41e2f30-644c-4aca-b841-e3bfd68caf9c
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Is Complete Month]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Base Date' = calculated
+		mode: import
+		source = ```
+				
+				VAR LastCompleteMonthEnd = EOMONTH ( MAX ( Fact_Cost[usage_date] ), -1 )
+				RETURN 
+				SELECTCOLUMNS (
+				    'Calendar',
+				    "Date", 'Calendar'[Date],
+				    "Year Month", 'Calendar'[Year Month],
+				    "Year Month Sort", 'Calendar'[Year Month Sort],
+				    "Is Complete Month", 'Calendar'[Date] <= LastCompleteMonthEnd
+				)
+				
+				```
+
+	annotation PBI_Id = 8e53f6aec0484cc68db428df8b16a293
+

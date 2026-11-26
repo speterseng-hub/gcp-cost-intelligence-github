@@ -1,0 +1,91 @@
+// =====================================================================
+// GCP Cost Intelligence - Calculated tables (Modelado > Nueva tabla)
+// One block = one table. Relationships and settings listed under each.
+// =====================================================================
+
+
+// ---------------------------------------------------------------------
+// Calendar  (main date table)
+//   Mark as date table on [Date]
+//   Sort Month by Month Number, Year Month by Year Month Sort
+//   Relationship: Fact_Cost[usage_date] (*) -> Calendar[Date] (1), ACTIVE, single
+// ---------------------------------------------------------------------
+Calendar =
+VAR MinDate = MIN ( Fact_Cost[usage_date] )
+VAR MaxDate = MAX ( Fact_Cost[usage_date] )
+RETURN
+    ADDCOLUMNS (
+        CALENDAR ( DATE ( YEAR ( MinDate ), 1, 1 ), DATE ( YEAR ( MaxDate ), 12, 31 ) ),
+        "Year", YEAR ( [Date] ),
+        "Month Number", MONTH ( [Date] ),
+        "Month", FORMAT ( [Date], "MMM", "en-US" ),
+        "Year Month", FORMAT ( [Date], "YYYY-MM" ),
+        "Year Month Sort", YEAR ( [Date] ) * 100 + MONTH ( [Date] ),
+        "Is Data Period", [Date] <= MaxDate
+    )
+
+
+// ---------------------------------------------------------------------
+// Base Date / Compare Date  (page 4: two independent periods)
+//   Pattern: DAX Patterns "Comparing different time periods" (SQLBI)
+//   Relationship: Fact_Cost[usage_date] (*) -> Base Date[Date] (1), INACTIVE
+//   Relationship: Fact_Cost[usage_date] (*) -> Compare Date[Date] (1), INACTIVE
+//   Measures activate them with USERELATIONSHIP. Do NOT mark as date tables.
+//   Sort Year Month by Year Month Sort, hide Year Month Sort
+// ---------------------------------------------------------------------
+Base Date =
+SELECTCOLUMNS (
+    'Calendar',
+    "Date", 'Calendar'[Date],
+    "Year Month", 'Calendar'[Year Month],
+    "Year Month Sort", 'Calendar'[Year Month Sort]
+)
+
+Compare Date =
+SELECTCOLUMNS (
+    'Calendar',
+    "Date", 'Calendar'[Date],
+    "Year Month", 'Calendar'[Year Month],
+    "Year Month Sort", 'Calendar'[Year Month Sort]
+)
+
+
+// ---------------------------------------------------------------------
+// Parameter tables (no relationships)  -  "Parameter Table" pattern
+// ---------------------------------------------------------------------
+
+// Page 2: metric buttons. Sort Metric by Metric Order, hide Metric Order
+Metric Selector =
+DATATABLE (
+    "Metric", STRING,
+    "Metric Order", INTEGER,
+    { { "Net cost", 1 }, { "Gross cost", 2 }, { "Credits", 3 } }
+)
+
+// Page 2: categories for the Top N + Other chart
+Service Category Axis =
+UNION (
+    DISTINCT ( SELECTCOLUMNS ( Dim_Sku, "Category", Dim_Sku[service_category] ) ),
+    ROW ( "Category", "Other" )
+)
+
+// Page 2: Top N slider -> Modelado > Nuevo parametro > Rango numerico
+//   Name: Top N, Whole number, 3..10, step 1, default 3
+//   Rename the generated measure to [Top N Value]:
+//   Top N Value = SELECTEDVALUE ( 'Top N'[Top N], 3 )
+
+// Page 4: waterfall categories. Sort Step by Step Order, hide Step Order
+PVM Step =
+DATATABLE (
+    "Step", STRING,
+    "Step Order", INTEGER,
+    { { "Volume", 1 }, { "Mix", 2 }, { "Rate", 3 }, { "SKU changes", 4 } }
+)
+
+// Backlog: currency switcher. Sort Currency by Currency Order, hide Currency Order
+Currency Selector =
+DATATABLE (
+    "Currency", STRING,
+    "Currency Order", INTEGER,
+    { { "CLP", 1 }, { "USD", 2 } }
+)

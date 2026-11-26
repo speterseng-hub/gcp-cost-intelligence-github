@@ -1,0 +1,968 @@
+table _Measures
+	lineageTag: f04096fb-ffd7-4eca-be72-f9a0369f6385
+
+	measure 'Gross Cost' = ```
+			
+			        SUM ( Fact_Cost[gross_cost] )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 1. Cost
+		lineageTag: 272d9dda-25b8-4b40-9ca6-1d4f8ee70f8c
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Promotional Credits' = ```
+			
+			        -- stored negative in the export, shown positive
+			        - SUM ( Fact_Cost[promotional_credits] )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 1. Cost
+		lineageTag: 4cd58e7d-d399-4e20-a0fc-07a1d572b910
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Discount Credits' = ```
+			
+			        - SUM ( Fact_Cost[discount_credits] )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 1. Cost
+		lineageTag: ed6d8d55-7a52-4b5b-918f-3c1946bbf931
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Total Credits' = ```
+			
+			        [Promotional Credits] + [Discount Credits]
+			```
+		displayFolder: 1. Cost
+		lineageTag: 92527ef5-4ee6-4c8f-b208-ee45cd5aafbd
+
+		formatStringDefinition = "CLP #,0"
+
+	measure 'Net Cost' = ```
+			
+			        SUM ( Fact_Cost[net_cost] )
+			```
+		displayFolder: 1. Cost
+		lineageTag: c96f6089-d823-43e4-91c4-6429a691c37f
+
+		formatStringDefinition = "CLP #,0"
+
+	measure 'Credit Coverage %' = ```
+			
+			        DIVIDE ( [Total Credits], [Gross Cost] )
+			```
+		displayFolder: 1. Cost
+		lineageTag: d1258d0a-33b1-4d50-b2c2-ac7001748507
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Active Projects' = ```
+			
+			        -- '(unassigned)' only holds billing-account rounding lines, not a real project
+			        COUNTROWS (
+			            FILTER (
+			                VALUES ( Dim_Project[project_id] ),
+			                Dim_Project[project_id] <> "(unassigned)" && [Gross Cost] > 0
+			            )
+			        )
+			```
+		formatString: 0
+		displayFolder: 2. Activity
+		lineageTag: 43e5349a-4fab-42c5-b914-416683334ae9
+
+	measure 'Active Services' = ```
+			
+			        COUNTROWS ( FILTER ( VALUES ( Dim_Sku[service_category] ), [Gross Cost] > 0 ) )
+			```
+		formatString: 0
+		displayFolder: 2. Activity
+		lineageTag: 78d174fa-2ecd-4ff8-bbab-5ff884c6485c
+
+	measure 'Active SKUs' = ```
+			
+			        COUNTROWS ( FILTER ( VALUES ( Dim_Sku[sku_id] ), [Gross Cost] > 0 ) )
+			```
+		formatString: 0
+		displayFolder: 2. Activity
+		lineageTag: 70274198-cd8b-4b2e-b064-6dc303498491
+
+	measure 'Data Processed (GiB)' = ```
+			
+			        SUM ( Fact_Cost[data_gib] )
+			```
+		displayFolder: 3. Unit Economics
+		lineageTag: 7b914414-b946-49eb-9f99-444f8025d1ad
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Storage (GiB-month)' = ```
+			
+			        SUM ( Fact_Cost[storage_gib_month] )
+			```
+		displayFolder: 3. Unit Economics
+		lineageTag: 054c2f4f-4796-4c7c-b5c3-f8ba16f7cd85
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Compute Hours' = ```
+			
+			        SUM ( Fact_Cost[compute_hours] )
+			```
+		displayFolder: 3. Unit Economics
+		lineageTag: cce5d325-ad17-4cd1-8c2c-e8393592ed57
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Cost per Compute Hour' = ```
+			
+			        DIVIDE (
+			            CALCULATE ( [Net Cost], KEEPFILTERS ( Dim_Sku[unit_family] = "Compute time" ) ),
+			            [Compute Hours]
+			        )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 3. Unit Economics
+		lineageTag: 8c90513f-26a9-4eaa-bc7c-23ccd43df122
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Cost per GiB-month Stored' = ```
+			
+			        DIVIDE (
+			            CALCULATE ( [Net Cost], KEEPFILTERS ( Dim_Sku[unit_family] = "Storage" ) ),
+			            [Storage (GiB-month)]
+			        )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 3. Unit Economics
+		lineageTag: 9aae98ee-9df5-4421-8414-b425b67b7483
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Cost per GiB Processed' = ```
+			
+			        DIVIDE (
+			            CALCULATE ( [Net Cost], KEEPFILTERS ( Dim_Sku[unit_family] = "Data processed / transferred" ) ),
+			            [Data Processed (GiB)]
+			        )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 3. Unit Economics
+		lineageTag: 3053462c-7469-4f98-a313-b98e9ffaf5de
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Last Data Date' = ```
+			
+			        CALCULATE ( MAX ( Fact_Cost[usage_date] ), REMOVEFILTERS () )
+			```
+		formatString: General Date
+		displayFolder: 4. Time Intelligence
+		lineageTag: ee35ed22-3000-4315-a9e9-50ba07963467
+
+	measure 'Net Cost MTD' = ```
+			
+			        TOTALMTD ( [Net Cost], 'Calendar'[Date] )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 4. Time Intelligence
+		lineageTag: 15a20169-aa6d-4ae0-bf26-090c945a7529
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Net Cost YTD' = ```
+			
+			        TOTALYTD ( [Net Cost], 'Calendar'[Date] )
+			```
+		displayFolder: 4. Time Intelligence
+		lineageTag: 7e4f868c-0e96-47c0-abf8-89e593be1624
+
+		formatStringDefinition = "CLP #,0"
+
+	measure 'Net Cost PM' = ```
+			
+			        -- Previous month, like-for-like: an open month (e.g. Nov 1-16)
+			        -- is compared with the same days of the previous month (Oct 1-16).
+			        VAR LastDay    = [Last Data Date]
+			        VAR MonthStart  = MIN ( 'Calendar'[Date] )
+			        VAR MonthEnd    = MAX ( 'Calendar'[Date] )
+			        VAR IsOpenMonth = MonthStart <= LastDay && LastDay < MonthEnd
+			        VAR PrevStart   = EDATE ( MonthStart, -1 )
+			        VAR PrevEnd     = IF ( IsOpenMonth, EDATE ( LastDay, -1 ), EOMONTH ( MonthEnd, -1 ) )
+			        RETURN
+			            IF (
+			                HASONEVALUE ( 'Calendar'[Year Month] ) && MonthStart <= LastDay,
+			                CALCULATE ( [Net Cost], DATESBETWEEN ( 'Calendar'[Date], PrevStart, PrevEnd ) )
+			            )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 4. Time Intelligence
+		lineageTag: 3f0c3af1-84b2-497a-8e40-2958a8edf549
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Net Cost MoM Change' = ```
+			
+			        VAR CurrentCost  = [Net Cost]
+			        VAR PreviousCost = [Net Cost PM]
+			        RETURN
+			            -- no comparison when the previous month is blank or zero (blank = 0 in DAX comparisons)
+			            IF ( NOT ISBLANK ( CurrentCost ) && PreviousCost <> 0, CurrentCost - PreviousCost )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 4. Time Intelligence
+		lineageTag: e834ddba-ff08-4fe1-922f-4660acb3f48d
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Net Cost MoM %' = ```
+			
+			        DIVIDE ( [Net Cost MoM Change], [Net Cost PM] )
+			```
+		displayFolder: 4. Time Intelligence
+		lineageTag: ff0aa93b-2549-4c0d-8692-ef1b5d46379b
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Net Cost Forecast EOM' = ```
+			
+			        -- Run-rate projection for the open month, based on COMPLETE days only
+			        -- (the latest day in the export is still partial)
+			        VAR LastDay    = [Last Data Date]
+			        VAR MonthStart = EOMONTH ( LastDay, -1 ) + 1
+			        VAR MonthEnd   = EOMONTH ( LastDay, 0 )
+			        VAR CutOff     = IF ( DAY ( LastDay ) > 1, LastDay - 1, LastDay )
+			        VAR CostToDate =
+			            CALCULATE ( [Net Cost], DATESBETWEEN ( 'Calendar'[Date], MonthStart, CutOff ) )
+			        RETURN
+			            DIVIDE ( CostToDate, DAY ( CutOff ) ) * DAY ( MonthEnd )
+			```
+		displayFolder: 4. Time Intelligence
+		lineageTag: 82aea65e-46c8-4aba-8118-3d7ef4671d13
+
+		formatStringDefinition = "CLP #,0"
+
+	measure Headline = ```
+			
+			        VAR FirstCostDate =
+			            CALCULATE ( MIN ( Fact_Cost[usage_date] ), REMOVEFILTERS (), Fact_Cost[gross_cost] > 0 )
+			        VAR FirstMonthStart = EOMONTH ( FirstCostDate, -1 ) + 1
+			        VAR FirstMonthEnd   = EOMONTH ( FirstCostDate, 0 )
+			        VAR LastFullEnd     = EOMONTH ( [Last Data Date], -1 )
+			        VAR LastFullStart   = EOMONTH ( LastFullEnd, -1 ) + 1
+			        VAR CovFirst =
+			            CALCULATE ( [Credit Coverage %], DATESBETWEEN ( 'Calendar'[Date], FirstMonthStart, FirstMonthEnd ) )
+			        VAR CovLast =
+			            CALCULATE ( [Credit Coverage %], DATESBETWEEN ( 'Calendar'[Date], LastFullStart, LastFullEnd ) )
+			        VAR Direction = IF ( CovLast < CovFirst, "fell", "rose" )
+			        RETURN
+			            "Credit coverage " & Direction & " from "
+			                & FORMAT ( CovFirst, "0%", "en-US" ) & " (" & FORMAT ( FirstMonthStart, "mmm yyyy", "en-US" ) & ") to "
+			                & FORMAT ( CovLast, "0%", "en-US" ) & " (" & FORMAT ( LastFullEnd, "mmm yyyy", "en-US" ) & ")"
+			```
+		displayFolder: 5. Report Labels
+		lineageTag: f3a28395-6541-4f32-9d9d-8779061ca667
+
+	measure 'Data Freshness' = ```
+			
+			        "Data through " & FORMAT ( [Last Data Date], "d mmm yyyy", "en-US" )
+			            & " · Pacific Time · reconciled with BigQuery billing export"
+			```
+		displayFolder: 5. Report Labels
+		lineageTag: dcfdba6c-0640-4061-b699-8277ecb52aff
+
+	measure 'Net Cost Current MTD' = ```
+			
+			        VAR LastDay = [Last Data Date]
+			        RETURN
+			            CALCULATE ( [Net Cost], DATESBETWEEN ( 'Calendar'[Date], EOMONTH ( LastDay, -1 ) + 1, LastDay ) )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: f0232bcc-f0a8-4f94-9bcd-9aed4f788462
+
+		formatStringDefinition = "CLP #,0"
+
+	measure 'Net Cost MoM % Current' = ```
+			
+			        VAR LastDay  = [Last Data Date]
+			        VAR CurMonth = FORMAT ( LastDay, "YYYY-MM" )
+			        RETURN
+			            CALCULATE ( [Net Cost MoM %], REMOVEFILTERS ( 'Calendar' ), 'Calendar'[Year Month] = CurMonth )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: bbe44f92-9bbb-40b3-8452-8c9c3e948c7e
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Credit Coverage % Current' = ```
+			
+			        VAR LastDay = [Last Data Date]
+			        RETURN
+			            CALCULATE ( [Credit Coverage %], DATESBETWEEN ( 'Calendar'[Date], EOMONTH ( LastDay, -1 ) + 1, LastDay ) )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: e07ee6a6-ca48-4752-b2bc-c12b7d0734db
+
+		formatStringDefinition = "0.0%;-0.0%;0.0%"
+
+	measure 'Month Elapsed %' = ```
+			
+			        VAR LastDay = [Last Data Date]
+			        RETURN
+			            DIVIDE ( DAY ( LastDay ), DAY ( EOMONTH ( LastDay, 0 ) ) )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: ab7a32de-837d-43e9-8727-7cd3e617bdee
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Forecast Spent %' = ```
+			
+			        DIVIDE ( [Net Cost Current MTD], [Net Cost Forecast EOM] )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: 04c1da26-f947-4c1c-b466-93580253b163
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'MTD vs PM Label' = ```
+			
+			        VAR Pct     = [Net Cost MoM % Current]
+			        VAR LastDay = [Last Data Date]
+			        VAR PrevEnd = EDATE ( LastDay, -1 )
+			        RETURN
+			            IF (
+			                NOT ISBLANK ( Pct ),
+			                FORMAT ( Pct, "+0.0%;-0.0%", "en-US" ) & " vs "
+			                    & FORMAT ( PrevEnd, "mmm", "en-US" ) & " 1–" & DAY ( PrevEnd )
+			            )
+			```
+		displayFolder: 5. Report Labels
+		lineageTag: 7d729734-a3a4-4747-94a6-ad3ac8233e74
+
+	measure 'Forecast Label' = ```
+			
+			        FORMAT ( [Forecast Spent %], "0%", "en-US" ) & " spent · "
+			            & FORMAT ( [Month Elapsed %], "0%", "en-US" ) & " of month gone"
+			```
+		displayFolder: 5. Report Labels
+		lineageTag: cdcbf457-5980-4df5-93ac-579f7c9560cd
+
+	measure 'YTD Label' = ```
+			
+			        "of CLP " & FORMAT ( CALCULATE ( [Gross Cost], DATESYTD ( 'Calendar'[Date] ) ), "#,0", "en-US" ) & " gross"
+			```
+		displayFolder: 5. Report Labels
+		lineageTag: 1cd99287-3039-4a1c-9a82-c5116ac60601
+
+	measure 'Coverage Label' = ```
+			
+			        "Year to date: " & FORMAT ( CALCULATE ( [Credit Coverage %], DATESYTD ( 'Calendar'[Date] ) ), "0%", "en-US" )
+			```
+		displayFolder: 5. Report Labels
+		lineageTag: 8ffcf6f9-d0aa-4423-b0f5-a79b8eef35d5
+
+	measure 'Median Monthly Net Cost' = ```
+			
+			        VAR LastFullEnd = EOMONTH ( [Last Data Date], -1 )
+			        VAR Months =
+			            CALCULATETABLE (
+			                FILTER (
+			                    ADDCOLUMNS ( VALUES ( 'Calendar'[Year Month] ), "@Net", [Net Cost] ),
+			                    [@Net] > 0
+			                ),
+			                REMOVEFILTERS ( 'Calendar' ),
+			                'Calendar'[Date] <= LastFullEnd
+			            )
+			        RETURN
+			            MEDIANX ( Months, [@Net] )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 6. Executive Page
+		lineageTag: ae38f149-ce06-42f0-82a2-1ca70eb3519e
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Is Anomaly Month' = ```
+			
+			        VAR Ratio = DIVIDE ( [Net Cost], [Median Monthly Net Cost] )
+			        RETURN
+			            IF (
+			                HASONEVALUE ( 'Calendar'[Year Month] )
+			                    && MAX ( 'Calendar'[Date] ) <= EOMONTH ( [Last Data Date], -1 )
+			                    && Ratio >= 2,
+			                1,
+			                0
+			            )
+			```
+		formatString: 0
+		displayFolder: 6. Executive Page
+		lineageTag: e885258b-e540-44dd-9f20-a27b61a601c0
+
+	measure 'Net Cost Bar Color' = ```
+			
+			        IF ( [Is Anomaly Month] = 1, "#D85A30", "#2A78D6" )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: 7285fcb7-f950-4a1b-8bd4-7aa1f85c1314
+
+	measure 'Anomaly Text' = ```
+			
+			        VAR LastFullEnd = EOMONTH ( [Last Data Date], -1 )
+			        VAR Months =
+			            CALCULATETABLE (
+			                FILTER (
+			                    ADDCOLUMNS ( VALUES ( 'Calendar'[Year Month] ), "@Net", [Net Cost] ),
+			                    [@Net] > 0
+			                ),
+			                REMOVEFILTERS ( 'Calendar' ),
+			                'Calendar'[Date] <= LastFullEnd
+			            )
+			        VAR Med      = MEDIANX ( Months, [@Net] )
+			        VAR Flagged  = COUNTROWS ( FILTER ( Months, [@Net] >= 2 * Med ) )
+			        VAR TopRow   = TOPN ( 1, Months, [@Net], DESC )
+			        VAR TopMonth = MAXX ( TopRow, 'Calendar'[Year Month] )
+			        VAR TopNet   = MAXX ( TopRow, [@Net] )
+			        VAR Ratio    = DIVIDE ( TopNet, Med )
+			        VAR TopDate  = DATE ( VALUE ( LEFT ( TopMonth, 4 ) ), VALUE ( RIGHT ( TopMonth, 2 ) ), 1 )
+			        RETURN
+			            IF (
+			                Ratio >= 2,
+			                FORMAT ( TopDate, "mmm yyyy", "en-US" ) & " net cost was CLP " & FORMAT ( TopNet, "#,0", "en-US" )
+			                    & ", " & FORMAT ( Ratio, "0.0", "en-US" ) & "× the median month. "
+			                    & Flagged & IF ( Flagged = 1, " month", " months" ) & " above 2× the median.",
+			                "No month above 2× the median."
+			            )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: 14242306-ea6b-4c0d-9bfa-d08e599562f5
+
+	measure 'Forecast Remaining' = ```
+			
+			        VAR LastDay = [Last Data Date]
+			        VAR IsOpenMonth =
+			            HASONEVALUE ( 'Calendar'[Year Month] )
+			                && MIN ( 'Calendar'[Date] ) <= LastDay
+			                && LastDay < MAX ( 'Calendar'[Date] )
+			        RETURN
+			            IF ( IsOpenMonth, MAX ( 0, [Net Cost Forecast EOM] - [Net Cost] ) )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: 7a895efa-e961-47e7-a0dd-9af2e34d4bee
+
+		formatStringDefinition = "CLP #,0"
+
+	measure 'Driver Share %' = ```
+			
+			        DIVIDE ( [Net Cost Current MTD], CALCULATE ( [Net Cost Current MTD], REMOVEFILTERS ( Dim_Sku ) ) )
+			```
+		displayFolder: 6. Executive Page
+		lineageTag: abbcef87-444a-4640-a515-352cee8c4ef6
+
+		formatStringDefinition = "0.0%;-0.0%;0.0%"
+
+	measure 'Net Cost Anomaly' =
+			
+			IF ( [Is Anomaly Month] = 1, [Net Cost] )
+		displayFolder: 6. Executive Page
+		lineageTag: 8937cfc4-4ac6-44fe-bd27-2acc791ab82e
+
+		formatStringDefinition = "CLP #,0"
+
+	measure 'Net Cost Normal' =
+			
+			IF ( [Is Anomaly Month] = 0, [Net Cost] )
+		displayFolder: 6. Executive Page
+		lineageTag: 354233e7-b55b-4f3d-930d-4bc0afe979f5
+
+		formatStringDefinition = "CLP #,0"
+
+	measure 'Selected Metric' = ```
+			
+			        VAR MetricOrder = SELECTEDVALUE ( 'Metric Selector'[Metric Order], 1 )
+			        RETURN
+			            SWITCH (
+			                MetricOrder,
+			                1, [Net Cost],
+			                2, [Gross Cost],
+			                3, [Total Credits]
+			            )
+			```
+		displayFolder: 7. Cost Drivers
+		lineageTag: 084486b3-728e-4ebf-8ba2-b7805288c082
+
+		formatStringDefinition = "#,0"
+
+	measure 'Selected Metric Name' = ```
+			
+			        SELECTEDVALUE ( 'Metric Selector'[Metric], "Net cost" )
+			```
+		displayFolder: 7. Cost Drivers
+		lineageTag: 08bf703f-b576-4940-aa9f-97bc06bef2c1
+
+	measure 'Top N + Other' = ```
+			
+			        VAR N          = [Top N Value]
+			        VAR CurrentCat = SELECTEDVALUE ( 'Service Category Axis'[Category] )
+			        VAR Ranked =
+			            FILTER (
+			                ADDCOLUMNS ( ALL ( Dim_Sku[service_category] ), "@Value", [Selected Metric] ),
+			                [@Value] <> 0
+			            )
+			        VAR TopCats =
+			            SELECTCOLUMNS ( TOPN ( N, Ranked, [@Value], DESC ), "Cat", Dim_Sku[service_category] )
+			        VAR OtherValue =
+			            SUMX ( FILTER ( Ranked, NOT ( Dim_Sku[service_category] IN TopCats ) ), [@Value] )
+			        VAR CatValue =
+			            CALCULATE ( [Selected Metric], Dim_Sku[service_category] = CurrentCat )
+			        RETURN
+			            SWITCH (
+			                TRUE (),
+			                NOT HASONEVALUE ( 'Service Category Axis'[Category] ), [Selected Metric],  -- total row
+			                CurrentCat = "Other", IF ( OtherValue <> 0, OtherValue ),
+			                CurrentCat IN TopCats, CatValue
+			            )
+			```
+		displayFolder: 7. Cost Drivers
+		lineageTag: aef72320-ef9c-4bb8-a684-79976912888e
+
+		formatStringDefinition = "#,0"
+
+	measure 'Top N Share %' = ```
+			
+			        DIVIDE ( [Top N + Other], [Selected Metric] )
+			```
+		displayFolder: 7. Cost Drivers
+		lineageTag: 37c76545-0ffe-4fc3-bac2-0ec12fbe3f70
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Top N Sort' = ```
+			
+			        -- put this in the visual's Tooltips and sort by it: keeps "Other" always last
+			        IF (
+			            SELECTEDVALUE ( 'Service Category Axis'[Category] ) = "Other",
+			            -1,
+			            [Top N + Other]
+			        )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		isHidden
+		displayFolder: 7. Cost Drivers
+		lineageTag: 193902ea-2d81-4421-a33d-18079da229df
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Selected Period Label' = ```
+			
+			        VAR FirstDay = CALCULATE ( MIN ( Fact_Cost[usage_date] ), Fact_Cost[gross_cost] > 0 )
+			        VAR LastDay  = CALCULATE ( MAX ( Fact_Cost[usage_date] ), Fact_Cost[gross_cost] > 0 )
+			        RETURN
+			            IF (
+			                FORMAT ( FirstDay, "yyyy-mm" ) = FORMAT ( LastDay, "yyyy-mm" ),
+			                FORMAT ( FirstDay, "mmm yyyy", "en-US" ),
+			                FORMAT ( FirstDay, "mmm", "en-US" ) & "–" & FORMAT ( LastDay, "mmm yyyy", "en-US" )
+			            )
+			```
+		displayFolder: 7. Cost Drivers
+		lineageTag: 5c200b48-4fdb-4af2-96d9-101c86fc9b6c
+
+	measure 'Drivers Headline' = ```
+			
+			        VAR N = [Top N Value]
+			        VAR Ranked =
+			            FILTER (
+			                ADDCOLUMNS ( ALL ( Dim_Sku[service_category] ), "@Value", [Selected Metric] ),
+			                [@Value] <> 0
+			            )
+			        VAR ServiceCount = COUNTROWS ( Ranked )
+			        VAR TopValue     = SUMX ( TOPN ( N, Ranked, [@Value], DESC ), [@Value] )
+			        VAR Share        = DIVIDE ( TopValue, SUMX ( Ranked, [@Value] ) )
+			        RETURN
+			            "Top " & MIN ( N, ServiceCount ) & " of " & ServiceCount & " services drive "
+			                & FORMAT ( Share, "0.0%", "en-US" ) & " of " & LOWER ( [Selected Metric Name] )
+			                & " · " & [Selected Period Label]
+			```
+		displayFolder: 7. Cost Drivers
+		lineageTag: 5254f16f-730f-4f38-89cf-c5757795f35c
+
+	measure 'Drivers Chart Title' = ```
+			
+			        [Selected Metric Name] & " (CLP) by service · top " & [Top N Value] & " + other"
+			```
+		displayFolder: 7. Cost Drivers
+		lineageTag: cea3a35c-1e57-4d88-8e31-e0db1e2305c8
+
+	measure 'Decomposition Title' = ```
+			
+			        "Explore " & LOWER ( [Selected Metric Name] ) & " (CLP): click a bar to break it down"
+			```
+		displayFolder: 7. Cost Drivers
+		lineageTag: 51a3dfad-6d18-4613-95d1-b432578abbf7
+
+	measure 'Driver Bar Color' =
+			
+			IF ( SELECTEDVALUE ( 'Service Category Axis'[Category] ) = "Other", "#B4B2A9", "#2A78D6" )
+		displayFolder: 7. Cost Drivers
+		lineageTag: b561fc2a-319b-479e-9c79-49bfccc34c8a
+
+	measure 'Unit Volume' = ```
+			
+			        SWITCH (
+			            SELECTEDVALUE ( Dim_Sku[unit_family] ),
+			            "Storage", [Storage (GiB-month)],
+			            "Compute time", [Compute Hours],
+			            "Data processed / transferred", [Data Processed (GiB)],
+			            "Requests and operations", [Requests],
+			            "Memory time",[Memory (GiB-hours)]
+			        )
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: cee06bd1-c1a5-4561-83d4-5a91791fdc25
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Unit Rate' = ```
+			
+			        -- gross cost per unit: the price of usage before credits
+			        DIVIDE ( [Gross Cost], [Unit Volume] )
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: a4e59ed7-ad41-490b-9d6c-cc10f30e2c49
+
+		formatStringDefinition = "#,0.00##"
+
+	measure 'Unit Label' = ```
+			
+			        SWITCH (
+			            SELECTEDVALUE ( Dim_Sku[unit_family] ),
+			            "Storage", "GiB-month",
+			            "Compute time", "hour",
+			            "Memory time", "GiB-hour",
+			            "Data processed / transferred", "GiB",
+			            "Requests and operations", "request"
+			        )
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: 50298fd6-9b0f-4ef4-9a93-3660be5df172
+
+	measure 'Memory (GiB-hours)' = ```
+			
+			        SUM ( Fact_Cost[memory_gib_hours] )
+			```
+		displayFolder: 3. Unit Economics
+		lineageTag: f83fc6da-cb68-4568-9cfc-a302126e1083
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure Requests = ```
+			
+			        SUM ( Fact_Cost[request_count] )
+			```
+		displayFolder: 3. Unit Economics
+		lineageTag: da390981-e9b8-486b-bedd-5e8e4085d483
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Unit Volume Base' = ```
+			
+			        CALCULATE (
+			            [Unit Volume],
+			            REMOVEFILTERS ( 'Calendar' ),
+			            USERELATIONSHIP ( Fact_Cost[usage_date], 'Base Date'[Date] )
+			        )
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: 7cafabaa-63a5-49de-b2bc-5ffb859b4da0
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Unit Cost Base' = ```
+			
+			        CALCULATE (
+			            [Gross Cost],
+			            REMOVEFILTERS ( 'Calendar' ),
+			            USERELATIONSHIP ( Fact_Cost[usage_date], 'Base Date'[Date] )
+			        )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 8. Price Volume Mix
+		lineageTag: cc6d7575-1898-4f95-913d-8e1d09cbd08b
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Unit Volume Compare' = ```
+			
+			        CALCULATE (
+			            [Unit Volume],
+			            REMOVEFILTERS ( 'Calendar' ),
+			            USERELATIONSHIP ( Fact_Cost[usage_date], 'Compare Date'[Date] )
+			        )
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: aca2ca9a-c4aa-4ad5-8982-6ed03f2d5898
+
+		formatStringDefinition = "#,0.0"
+
+	measure 'Unit Cost Compare' = ```
+			
+			        CALCULATE (
+			            [Gross Cost],
+			            REMOVEFILTERS ( 'Calendar' ),
+			            USERELATIONSHIP ( Fact_Cost[usage_date], 'Compare Date'[Date] )
+			        )
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: 3a0123de-ffad-49eb-b15d-c4b83d91d60e
+
+		formatStringDefinition = "CLP #,0"
+
+	measure 'Unit Rate Base' = ```
+			
+			        DIVIDE ( [Unit Cost Base], [Unit Volume Base] )
+			```
+		formatString: \$#,0.###############;\$-#,0.###############;\$#,0.###############
+		displayFolder: 8. Price Volume Mix
+		lineageTag: 6d8f6c49-912e-4aa7-a2c6-2f9cc29b05a7
+
+		annotation PBI_FormatHint = {"currencyCulture":"es-CL"}
+
+	measure 'Unit Rate Compare' = ```
+			
+			        DIVIDE ( [Unit Cost Compare], [Unit Volume Compare] )
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: 4bbfbfa7-89b5-4ec6-ab31-dec050fe9104
+
+		formatStringDefinition = IF ( ABS ( [Unit Rate Compare] ) < 1, "#,0.0000", "#,0.00" )
+
+	measure 'Unit Volume Change %' = ```
+			
+			        DIVIDE ( [Unit Volume Compare], [Unit Volume Base] ) - 1
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: 7c9bb2ab-def6-4165-9bee-fa3582b82328
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Unit Rate Change %' = ```
+			
+			        DIVIDE ( [Unit Rate Compare], [Unit Rate Base] ) - 1
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: 9170414c-4896-4d7f-a427-1ad516eb3384
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'Unit Cost Change %' = ```
+			
+			        DIVIDE ( [Unit Cost Compare], [Unit Cost Base] ) - 1
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: bcd20d54-4822-45b9-bad5-38cb1dc0f8ac
+
+		annotation PBI_FormatHint = {"isGeneralNumber":true}
+
+	measure 'PVM Effect' = ```
+			
+			        // 1) Una fila por SKU de la familia, con volumen y costo en cada periodo
+			        VAR T =
+			            ADDCOLUMNS (
+			                VALUES ( Dim_Sku[sku_id] ),
+			                "@V0", [Unit Volume Base],
+			                "@C0", [Unit Cost Base],
+			                "@V1", [Unit Volume Compare],
+			                "@C1", [Unit Cost Compare]
+			            )
+			        // 2) SKUs presentes en ambos periodos (los únicos con precio base y compare)
+			        VAR Matched   = FILTER ( T, [@V0] > 0 && [@V1] > 0 )
+			        VAR V0        = SUMX ( Matched, [@V0] )
+			        VAR V1        = SUMX ( Matched, [@V1] )
+			        VAR C0m       = SUMX ( Matched, [@C0] )
+			        VAR C1m       = SUMX ( Matched, [@C1] )
+			        VAR R0        = DIVIDE ( C0m, V0 )                                   -- precio promedio base
+			        VAR V1atR0    = SUMX ( Matched, [@V1] * DIVIDE ( [@C0], [@V0] ) )   -- volumen nuevo a precios base de cada SKU
+			        // 3) Los cuatro efectos
+			        VAR VolumeEff = ( V1 - V0 ) * R0
+			        VAR MixEff    = V1atR0 - V1 * R0
+			        VAR RateEff   = C1m - V1atR0
+			        VAR SkuEff    = ( SUMX ( T, [@C1] ) - C1m ) - ( SUMX ( T, [@C0] ) - C0m )
+			        // 4) Devuelve el efecto de la barra del waterfall (o el total)
+			        RETURN
+			            SWITCH (
+			                SELECTEDVALUE ( 'PVM Step'[Step] ),
+			                "Volume", VolumeEff,
+			                "Mix", MixEff,
+			                "Rate", RateEff,
+			                "SKU changes", SkuEff,
+			                VolumeEff + MixEff + RateEff + SkuEff
+			            )
+			```
+		displayFolder: 8. Price Volume Mix
+		lineageTag: bd31d160-d32c-4886-9b67-89f939d47c70
+
+		formatStringDefinition = "+#,0;-#,0;0"
+
+	measure 'Base Month Short' = ```
+			
+			        VAR M = SELECTEDVALUE ( 'Base Date'[Year Month] )
+			        RETURN FORMAT ( DATE ( VALUE ( LEFT ( M, 4 ) ), VALUE ( RIGHT ( M, 2 ) ), 1 ), "mmm", "en-US" )
+			```
+		lineageTag: 0c87d217-ac8e-4479-8c8d-65a31d14b718
+
+	measure 'Compare Month Short' = ```
+			
+			        VAR M = SELECTEDVALUE ( 'Compare Date'[Year Month] )
+			        RETURN FORMAT ( DATE ( VALUE ( LEFT ( M, 4 ) ), VALUE ( RIGHT ( M, 2 ) ), 1 ), "mmm", "en-US" )
+			```
+		lineageTag: cade8674-5521-4296-9b15-194d2a87b27f
+
+	measure 'Volume KPI Label' = ```
+			
+			        [Unit Label] & " "
+			            & FORMAT ( [Unit Volume Change %], "+0%;-0%", "en-US" ) & " vs " & [Base Month Short]
+			```
+		lineageTag: 3ef3fed3-c02e-4e4f-8f7f-a2c2fdc0302b
+
+	measure 'Rate KPI Label' = ```
+			
+			        "per " & [Unit Label] & " "
+			            & FORMAT ( [Unit Rate Change %], "+0%;-0%", "en-US" ) & " vs " & [Base Month Short]
+			```
+		lineageTag: 2d02c27c-2bea-487b-8969-082b68cff19d
+
+	measure 'Cost KPI Label' = ```
+			
+			        "gross " & FORMAT ( [Unit Cost Change %], "+0%;-0%", "en-US" ) & " vs " & [Base Month Short]
+			```
+		lineageTag: c1eb70e1-29c2-4554-a695-a3d431f5b404
+
+	measure 'PVM Main Driver' = ```
+			
+			        VAR Effects =
+			            {
+			                ( "Volume",      CALCULATE ( [PVM Effect], 'PVM Step'[Step] = "Volume" ) ),
+			                ( "Mix",         CALCULATE ( [PVM Effect], 'PVM Step'[Step] = "Mix" ) ),
+			                ( "Rate",        CALCULATE ( [PVM Effect], 'PVM Step'[Step] = "Rate" ) ),
+			                ( "SKU changes", CALCULATE ( [PVM Effect], 'PVM Step'[Step] = "SKU changes" ) )
+			            }
+			        RETURN
+			            MAXX ( TOPN ( 1, Effects, ABS ( [Value2] ), DESC ), [Value1] )
+			```
+		lineageTag: da33fd1d-9f10-4baa-a603-cb6e0fb09819
+
+	measure 'PVM Main Driver Label' = ```
+			
+			        VAR Driver = [PVM Main Driver]
+			        VAR DriverValue = CALCULATE ( [PVM Effect], 'PVM Step'[Step] = Driver )
+			        VAR Total = [PVM Effect]
+			        RETURN
+			            FORMAT ( DriverValue, "+#,0;-#,0", "en-US" ) & " of "
+			                & FORMAT ( Total, "+#,0;-#,0", "en-US" ) & " total change"
+			```
+		lineageTag: 6ec09f5d-7fd7-4f17-8f5e-20202276773e
+
+	measure 'Month Highlight Color' =
+			
+			VAR CurrentMonth = SELECTEDVALUE ( 'Calendar'[Year Month] )
+			RETURN
+			    IF (
+			        CurrentMonth = SELECTEDVALUE ( 'Base Date'[Year Month] )
+			            || CurrentMonth = SELECTEDVALUE ( 'Compare Date'[Year Month] ),
+			        "#2A78D6",
+			        "#D3D1C7"
+			    )
+		lineageTag: a71877ad-4629-4b17-8807-f581787b5a51
+
+	measure 'Compare Month Long' = ```
+			
+			        VAR M = SELECTEDVALUE ( 'Compare Date'[Year Month] )
+			        RETURN FORMAT ( DATE ( VALUE ( LEFT ( M, 4 ) ), VALUE ( RIGHT ( M, 2 ) ), 1 ), "mmm yyyy", "en-US" )
+			```
+		lineageTag: d85030d1-cc88-4370-b750-eebbfa05c764
+
+	measure 'Unit Headline' =
+			
+			VAR BaseM     = SELECTEDVALUE ( 'Base Date'[Year Month] )
+			VAR CompM     = SELECTEDVALUE ( 'Compare Date'[Year Month] )
+			VAR Fam       = SELECTEDVALUE ( Dim_Sku[unit_family] )
+			VAR FamShort  =
+			    SWITCH (
+			        Fam,
+			        "Compute time", "Compute",
+			        "Memory time", "Memory",
+			        "Data processed / transferred", "Data",
+			        "Requests and operations", "Request",
+			        Fam
+			    )
+			VAR VolChg    = [Unit Volume Change %]
+			VAR RateChg   = [Unit Rate Change %]
+			VAR VolText =
+			    IF (
+			        VolChg >= 1,
+			        "grew " & FORMAT ( VolChg + 1, "0.0", "en-US" ) & "×",
+			        IF ( VolChg >= 0, "grew ", "fell " ) & FORMAT ( ABS ( VolChg ), "0%", "en-US" )
+			    )
+			VAR RateText  = IF ( RateChg >= 0, "rose ", "fell " ) & FORMAT ( ABS ( RateChg ), "0%", "en-US" )
+			VAR Connector = IF ( SIGN ( VolChg ) = SIGN ( RateChg ), " and ", " while " )
+			RETURN
+			    SWITCH (
+			        TRUE (),
+			        CompM <= BaseM, "Choose a compare month after the base month",
+			        ISBLANK ( [Unit Volume Base] ), "No " & LOWER ( FamShort ) & " usage in the base month",
+			        FamShort & " volume " & VolText & " from " & [Base Month Short] & " to " & [Compare Month Long]
+			            & Connector & "cost per " & [Unit Label] & " " & RateText
+			    )
+		lineageTag: 275500a4-19fe-481c-aaf5-c9b8adc54930
+
+	measure 'PVM Verdict' = ```
+			
+			        VAR Total       = [PVM Effect]
+			        VAR Driver      = [PVM Main Driver]
+			        VAR DriverValue = CALCULATE ( [PVM Effect], 'PVM Step'[Step] = Driver )
+			        VAR DriverText =
+			            SWITCH (
+			                Driver,
+			                "Volume", "usage volume",
+			                "Mix", "a shift in SKU mix",
+			                "Rate", "unit price changes",
+			                "SKU changes", "new or discontinued SKUs"
+			            )
+			        RETURN
+			            IF (
+			                SELECTEDVALUE ( 'Compare Date'[Year Month] ) > SELECTEDVALUE ( 'Base Date'[Year Month] ),
+			                "Gross cost " & IF ( Total >= 0, "rose", "fell" ) & " CLP " & FORMAT ( ABS ( Total ), "#,0", "en-US" )
+			                    & ", driven mainly by " & DriverText
+			                    & " (" & FORMAT ( DriverValue, "+#,0;-#,0", "en-US" ) & ") · gross cost, before credits"
+			            )
+			```
+		lineageTag: 3592dda9-a846-4c54-b1bf-11cda2b2c207
+
+	measure 'PVM Chart Title' = ```
+			
+			        "Why " & LOWER ( SELECTEDVALUE ( Dim_Sku[unit_family] ) ) & " cost changed: "
+			            & [Base Month Short] & " → " & [Compare Month Long]
+			```
+		lineageTag: 609fd682-abb5-44c7-8c14-7e59547b78bb
+
+	column Column
+		isHidden
+		formatString: 0
+		lineageTag: fbd6161f-48f9-43ad-89b6-9c054e1f0b5f
+		summarizeBy: sum
+		isNameInferred
+		sourceColumn: [Column]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition _Measures = calculated
+		mode: import
+		source = Row("Column", BLANK())
+
+	annotation PBI_Id = 48071569856d4c53b4be5078af92a00b
+
+	annotation 436ba87b-9c83-4389-a31b-ebd06a36be98 = {"Expression":""}
+

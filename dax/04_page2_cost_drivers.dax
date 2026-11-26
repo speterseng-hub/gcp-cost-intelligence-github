@@ -1,0 +1,110 @@
+// =====================================================================
+// GCP Cost Intelligence - Page 2 (Cost Drivers) measures
+// PREREQUISITES (create first, see chat):
+//   - table 'Metric Selector'        (Modelado > Nueva tabla)
+//   - table 'Service Category Axis'  (Modelado > Nueva tabla)
+//   - what-if parameter 'Top N'      (Modelado > Nuevo parametro > Rango numerico)
+//       -> creates measure [Top N Value]
+// Then: DAX query view > paste > Run > check > "Update model with changes"
+// Display folder: 7. Cost Drivers
+// =====================================================================
+
+DEFINE
+    // ---------- Metric switcher ----------
+    MEASURE _Measures[Selected Metric] =
+        VAR MetricOrder = SELECTEDVALUE ( 'Metric Selector'[Metric Order], 1 )
+        RETURN
+            SWITCH (
+                MetricOrder,
+                1, [Net Cost],
+                2, [Gross Cost],
+                3, [Total Credits]
+            )
+
+    MEASURE _Measures[Selected Metric Name] =
+        SELECTEDVALUE ( 'Metric Selector'[Metric], "Net cost" )
+
+    // ---------- Top N + Other ----------
+    MEASURE _Measures[Top N + Other] =
+        VAR N          = [Top N Value]
+        VAR CurrentCat = SELECTEDVALUE ( 'Service Category Axis'[Category] )
+        VAR Ranked =
+            FILTER (
+                ADDCOLUMNS ( ALL ( Dim_Sku[service_category] ), "@Value", [Selected Metric] ),
+                [@Value] <> 0
+            )
+        VAR TopCats =
+            SELECTCOLUMNS ( TOPN ( N, Ranked, [@Value], DESC ), "Cat", Dim_Sku[service_category] )
+        VAR OtherValue =
+            SUMX ( FILTER ( Ranked, NOT ( Dim_Sku[service_category] IN TopCats ) ), [@Value] )
+        VAR CatValue =
+            CALCULATE ( [Selected Metric], Dim_Sku[service_category] = CurrentCat )
+        RETURN
+            SWITCH (
+                TRUE (),
+                NOT HASONEVALUE ( 'Service Category Axis'[Category] ), [Selected Metric],  -- total row
+                CurrentCat = "Other", IF ( OtherValue <> 0, OtherValue ),
+                CurrentCat IN TopCats, CatValue
+            )
+
+    MEASURE _Measures[Top N Share %] =
+        DIVIDE ( [Top N + Other], [Selected Metric] )
+
+    MEASURE _Measures[Top N Sort] =
+        -- put this in the visual's Tooltips and sort by it: keeps "Other" always last
+        IF (
+            SELECTEDVALUE ( 'Service Category Axis'[Category] ) = "Other",
+            -1,
+            [Top N + Other]
+        )
+
+    // ---------- Dynamic text ----------
+    MEASURE _Measures[Selected Period Label] =
+        VAR FirstDay = CALCULATE ( MIN ( Fact_Cost[usage_date] ), Fact_Cost[gross_cost] > 0 )
+        VAR LastDay  = CALCULATE ( MAX ( Fact_Cost[usage_date] ), Fact_Cost[gross_cost] > 0 )
+        RETURN
+            IF (
+                FORMAT ( FirstDay, "yyyy-mm" ) = FORMAT ( LastDay, "yyyy-mm" ),
+                FORMAT ( FirstDay, "mmm yyyy", "en-US" ),
+                FORMAT ( FirstDay, "mmm", "en-US" ) & "–" & FORMAT ( LastDay, "mmm yyyy", "en-US" )
+            )
+
+    MEASURE _Measures[Drivers Headline] =
+        VAR N = [Top N Value]
+        VAR Ranked =
+            FILTER (
+                ADDCOLUMNS ( ALL ( Dim_Sku[service_category] ), "@Value", [Selected Metric] ),
+                [@Value] <> 0
+            )
+        VAR ServiceCount = COUNTROWS ( Ranked )
+        VAR TopValue     = SUMX ( TOPN ( N, Ranked, [@Value], DESC ), [@Value] )
+        VAR Share        = DIVIDE ( TopValue, SUMX ( Ranked, [@Value] ) )
+        RETURN
+            "Top " & MIN ( N, ServiceCount ) & " of " & ServiceCount & " services drive "
+                & FORMAT ( Share, "0.0%", "en-US" ) & " of " & LOWER ( [Selected Metric Name] )
+                & " · " & [Selected Period Label]
+
+    MEASURE _Measures[Drivers Chart Title] =
+        [Selected Metric Name] & " (CLP) by service · top " & [Top N Value] & " + other"
+
+    MEASURE _Measures[Decomposition Title] =
+        "Explore " & LOWER ( [Selected Metric Name] ) & " (CLP): click a bar to break it down"
+
+// ---------- Tests ----------
+EVALUATE
+ROW (
+    "Headline",    [Drivers Headline],
+    "Chart title", [Drivers Chart Title],
+    "Period",      [Selected Period Label],
+    "Metric",      [Selected Metric],
+    "Top N",       [Top N Value]
+)
+
+EVALUATE
+SUMMARIZECOLUMNS (
+    'Service Category Axis'[Category],
+    "Value",   [Top N + Other],
+    "Share",   [Top N Share %],
+    "Sort",    [Top N Sort]
+)
+ORDER BY [Sort] DESC
